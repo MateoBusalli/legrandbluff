@@ -1,6 +1,6 @@
 // Règlement d'une partie : crédit des gains, stats, XP, montée de niveau, succès globaux.
 
-import { grant, registerResult, maxBetFor, levelTitle } from '../economy';
+import { grant, registerResult, maxBetFor, levelTitle, winStreak } from '../economy';
 import { missionEvent } from './missions';
 import type { GameId } from '../save';
 import { sfx } from '../audio/sfx';
@@ -48,6 +48,7 @@ export function settle(game: GameId, wagered: number, returned: number): void {
     fx.confettiBurst(240, 110, 50);
     toast(`NIVEAU ${info.newLevel} · ${levelTitle(info.newLevel)}`, `+${fmtChips(bonus)} JETONS · MISE MAX ${fmtChips(maxBetFor(info.newLevel))}`);
   }
+  if (winStreak() >= 5) unlock('streak-5');
   checkGlobals(info.newLevel);
   missionEvent(game, wagered, returned);
 }

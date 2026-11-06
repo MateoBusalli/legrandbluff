@@ -20,7 +20,6 @@ import {
   drawChip,
   pixelCircle,
   cutRectOutline,
-  inRect,
   drawDock,
   drawPlaque,
   panel,
@@ -47,6 +46,9 @@ interface Cell {
 interface PlacedBet {
   spot: BetSpot;
   chips: number[];
+  /** Où le jeton est posé (centre de case, frontière ou croisement). */
+  px: number;
+  py: number;
 }
 
 function cellList(): Cell[] {
@@ -75,12 +77,79 @@ function cellList(): Cell[] {
 
 const CELLS = cellList();
 
+const GRID = { x: 176, y: 28, cw: 23, rh: 18, cols: 12, rows: 3 };
+
+interface SpotHit {
+  spot: BetSpot;
+  px: number;
+  py: number;
+}
+
+/** Dans la grille des numéros : plein, à cheval (frontières) ou carré (croisements). */
+function spotAtGrid(x: number, y: number): SpotHit | null {
+  const u = x - GRID.x;
+  const v = y - GRID.y;
+  if (u < 0 || v < 0 || u >= GRID.cols * GRID.cw || v >= GRID.rows * GRID.rh) return null;
+  const numAt = (c: number, r: number) => c * 3 + (3 - r);
+  const kx = Math.round(u / GRID.cw);
+  const ky = Math.round(v / GRID.rh);
+  const nearV = kx >= 1 && kx <= GRID.cols - 1 && Math.abs(u - kx * GRID.cw) <= 2;
+  const nearH = ky >= 1 && ky <= GRID.rows - 1 && Math.abs(v - ky * GRID.rh) <= 2;
+  const c = Math.min(GRID.cols - 1, Math.max(0, Math.floor(u / GRID.cw)));
+  const r = Math.min(GRID.rows - 1, Math.max(0, Math.floor(v / GRID.rh)));
+  if (nearV && nearH) {
+    const ns = [numAt(kx - 1, ky - 1), numAt(kx, ky - 1), numAt(kx - 1, ky), numAt(kx, ky)].sort((a, b) => a - b) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    return { spot: { kind: 'corner', ns }, px: GRID.x + kx * GRID.cw, py: GRID.y + ky * GRID.rh };
+  }
+  if (nearV) {
+    const a = numAt(kx - 1, r);
+    const b = numAt(kx, r);
+    return {
+      spot: { kind: 'split', a: Math.min(a, b), b: Math.max(a, b) },
+      px: GRID.x + kx * GRID.cw,
+      py: GRID.y + r * GRID.rh + (GRID.rh >> 1),
+    };
+  }
+  if (nearH) {
+    const a = numAt(c, ky - 1);
+    const b = numAt(c, ky);
+    return {
+      spot: { kind: 'split', a: Math.min(a, b), b: Math.max(a, b) },
+      px: GRID.x + c * GRID.cw + (GRID.cw >> 1),
+      py: GRID.y + ky * GRID.rh,
+    };
+  }
+  return {
+    spot: { kind: 'num', n: numAt(c, r) },
+    px: GRID.x + c * GRID.cw + (GRID.cw >> 1),
+    py: GRID.y + r * GRID.rh + (GRID.rh >> 1),
+  };
+}
+
+/** Case ou frontière sous le curseur : grille d'abord, zéro et extérieurs ensuite. */
+function spotAt(x: number, y: number): SpotHit | null {
+  const g = spotAtGrid(x, y);
+  if (g) return g;
+  for (const cell of CELLS) {
+    if (cell.spot.kind === 'num' && cell.spot.n !== 0) continue;
+    if (x >= cell.x && x < cell.x + cell.w && y >= cell.y && y < cell.y + cell.h) {
+      return { spot: cell.spot, px: cell.x + (cell.w >> 1), py: cell.y + (cell.h >> 1) };
+    }
+  }
+  return null;
+}
+
 class RouletteScene implements Scene {
   title = 'ROULETTE EUROPÉENNE';
 
   private phase: 'bet' | 'spin' = 'bet';
   private bets = new Map<string, PlacedBet>();
-  private lastBets: { spot: BetSpot; amount: number }[] = [];
+  private lastBets: { spot: BetSpot; amount: number; px: number; py: number }[] = [];
   private history: number[] = [];
   private seriesWins = 0;
   private sched = new Scheduler();
@@ -111,7 +180,9 @@ class RouletteScene implements Scene {
   private lastTickIdx = 0;
   private tickCooldown = 0;
   private winKeys = new Set<string>();
+  private winNumbers = new Set<number>();
   private winFlashT = 0;
+  private hoverHit: SpotHit | null = null;
   private trail: { x: number; y: number; t: number }[] = [];
 
   enter(): void {
@@ -150,14 +221,14 @@ class RouletteScene implements Scene {
 
   // -------------------------------------------------------------- mises
 
-  private place(spot: BetSpot, cell: Cell): void {
-    const key = spotKey(spot);
+  private place(hit: SpotHit): void {
+    const key = spotKey(hit.spot);
     const cur = this.bets.get(key);
     const already = cur ? cur.chips.reduce((a, b) => a + b, 0) : 0;
     const d = this.picker.selected;
     if (already + d > maxBet()) {
       sfx.deny();
-      fx.floatText(cell.x + cell.w / 2, cell.y, 'MAX ' + fmtChips(maxBet()), PAL.orange);
+      fx.floatText(hit.px, hit.py - 8, 'MAX ' + fmtChips(maxBet()), PAL.orange);
       return;
     }
     if (!spend(d)) {
@@ -165,21 +236,21 @@ class RouletteScene implements Scene {
       return;
     }
     if (cur) cur.chips.push(d);
-    else this.bets.set(key, { spot, chips: [d] });
+    else this.bets.set(key, { spot: hit.spot, chips: [d], px: hit.px, py: hit.py });
     const from = this.picker.posOf(d);
-    fx.chipFly(from.x, from.y, cell.x + cell.w / 2, cell.y + cell.h / 2, d, { dur: 0.28, arc: 34, onArrive: () => sfx.chipPut() });
+    fx.chipFly(from.x, from.y, hit.px, hit.py, d, { dur: 0.28, arc: 34, onArrive: () => sfx.chipPut() });
     unlock('first-bet');
   }
 
-  private remove(spot: BetSpot, cell: Cell): void {
-    const key = spotKey(spot);
+  private remove(hit: SpotHit): void {
+    const key = spotKey(hit.spot);
     const cur = this.bets.get(key);
     if (!cur) return;
     const d = cur.chips.pop()!;
     grant(d);
     if (cur.chips.length === 0) this.bets.delete(key);
     const to = this.picker.posOf(d);
-    fx.chipFly(cell.x + cell.w / 2, cell.y + cell.h / 2, to.x, to.y, d, { dur: 0.28, arc: 34 });
+    fx.chipFly(hit.px, hit.py, to.x, to.y, d, { dur: 0.28, arc: 34 });
     sfx.chipTake();
   }
 
@@ -195,7 +266,7 @@ class RouletteScene implements Scene {
       if (amount <= 0 || profile.chips < amount) continue;
       spend(amount);
       if (cur) cur.chips.push(amount);
-      else this.bets.set(key, { spot: lb.spot, chips: [amount] });
+      else this.bets.set(key, { spot: lb.spot, chips: [amount], px: lb.px, py: lb.py });
       placedAny = true;
     }
     if (placedAny) sfx.chipPut();
@@ -210,7 +281,7 @@ class RouletteScene implements Scene {
       this.msg = 'POSEZ AU MOINS UN JETON';
       return;
     }
-    this.lastBets = [...this.bets.values()].map((b) => ({ spot: b.spot, amount: b.chips.reduce((a, c) => a + c, 0) }));
+    this.lastBets = [...this.bets.values()].map((b) => ({ spot: b.spot, amount: b.chips.reduce((a, c) => a + c, 0), px: b.px, py: b.py }));
     this.sched.clear();
     this.phase = 'spin';
     this.msg = 'LA BILLE TOURNE…';
@@ -224,6 +295,7 @@ class RouletteScene implements Scene {
     this.deflected = false;
     this.pocketFlashT = 0;
     this.winKeys.clear();
+    this.winNumbers.clear();
     this.winFlashT = 0;
   }
 
@@ -241,16 +313,22 @@ class RouletteScene implements Scene {
         returned += ret;
         this.winKeys.add(spotKey(b.spot));
         if (b.spot.kind === 'num') wonNum = true;
-        const cell = CELLS.find((c) => spotKey(c.spot) === spotKey(b.spot));
-        if (cell) {
-          const d = delay;
-          this.sched.after(d, () => fx.floatText(cell.x + cell.w / 2, cell.y, '+' + fmtChips(ret - amt), PAL.yellow));
-          delay += 0.18;
+        if (b.spot.kind === 'split' || b.spot.kind === 'corner') unlock('roulette-cheval');
+        if (b.spot.kind === 'num') this.winNumbers.add(b.spot.n);
+        if (b.spot.kind === 'split') {
+          this.winNumbers.add(b.spot.a);
+          this.winNumbers.add(b.spot.b);
         }
+        if (b.spot.kind === 'corner') for (const n of b.spot.ns) this.winNumbers.add(n);
+        const d = delay;
+        const bx = b.px;
+        const by = b.py;
+        this.sched.after(d, () => fx.floatText(bx, by - 8, '+' + fmtChips(ret - amt), PAL.yellow));
+        delay += 0.18;
       }
     }
     // La case du numéro sorti clignote aussi, même sans mise dessus.
-    this.winKeys.add('n' + this.result);
+    this.winNumbers.add(this.result);
     this.winFlashT = 2.2;
     this.history.unshift(this.result);
     if (this.history.length > 10) this.history.pop();
@@ -314,12 +392,11 @@ class RouletteScene implements Scene {
   down(x: number, y: number, right: boolean): void {
     if (this.phase === 'bet') {
       if (this.picker.click(x, y)) return;
-      for (const c of CELLS) {
-        if (inRect(x, y, c.x, c.y, c.w, c.h)) {
-          if (right) this.remove(c.spot, c);
-          else this.place(c.spot, c);
-          return;
-        }
+      const hit = spotAt(x, y);
+      if (hit) {
+        if (right) this.remove(hit);
+        else this.place(hit);
+        return;
       }
     }
     if (!right) clickButtons(this.buttons(), x, y);
@@ -337,11 +414,12 @@ class RouletteScene implements Scene {
   demo(): void {
     this.picker.selected = 25;
     const red = CELLS.find((c) => c.spot.kind === 'red')!;
-    const n17 = CELLS.find((c) => c.spot.kind === 'num' && c.spot.n === 17)!;
     const dz = CELLS.find((c) => c.spot.kind === 'dozen' && c.spot.i === 1)!;
-    this.place(red.spot, red);
-    this.place(n17.spot, n17);
-    this.place(dz.spot, dz);
+    this.place({ spot: red.spot, px: red.x + (red.w >> 1), py: red.y + (red.h >> 1) });
+    this.place({ spot: dz.spot, px: dz.x + (dz.w >> 1), py: dz.y + (dz.h >> 1) });
+    this.place(spotAtGrid(GRID.x + 5 * GRID.cw + 11, GRID.y + 27)!); // plein
+    this.place(spotAtGrid(GRID.x + 6 * GRID.cw, GRID.y + 27)!); // à cheval
+    this.place(spotAtGrid(GRID.x + 8 * GRID.cw, GRID.y + GRID.rh)!); // carré
     this.spin();
   }
 
@@ -374,7 +452,7 @@ class RouletteScene implements Scene {
         if (Math.abs(this.ballV) < 3.6) this.mode = 'descent';
       } else if (this.mode === 'descent') {
         // La rampe : elle perd de la hauteur en spirale, toujours sans visée.
-        this.ballR -= 11 * dt;
+        this.ballR -= (7 + (53 - this.ballR) * 1.1) * dt;
         this.ballV *= 1 - 0.15 * dt;
         this.ballA += this.ballV * dt;
         // Un déflecteur doré peut la cueillir au passage (purement physique).
@@ -407,12 +485,14 @@ class RouletteScene implements Scene {
           const v0 = Math.abs(this.relV);
           const pickT = (dist: number) => {
             const vFit = (2 * dist) / 1.1;
-            const v = Math.max(v0 * 0.7, Math.min(v0 * 1.4, vFit));
+            const v = Math.max(v0 * 0.85, Math.min(v0 * 1.15, vFit));
             return { dist, v, T: (2 * dist) / v };
           };
-          const a1 = pickT(d0);
-          const a2 = pickT(d0 + 37);
-          const best = Math.abs(a1.T - 1.1) <= Math.abs(a2.T - 1.1) ? a1 : a2;
+          let best = pickT(d0);
+          for (let k = 1; k <= 3; k++) {
+            const cand = pickT(d0 + 37 * k);
+            if (Math.abs(cand.T - 1.1) < Math.abs(best.T - 1.1)) best = cand;
+          }
           // L'impact sur l'anneau ajuste un peu l'erre : crédible, et la durée reste bornée.
           this.relV = dir * best.v;
           this.targetRel = this.relPos + dir * best.dist;
@@ -438,15 +518,18 @@ class RouletteScene implements Scene {
           this.sched.after(0.7, () => this.resolve());
         } else {
           this.ballA = this.wheelA + this.relPos * STEP;
-          // Le rebond suit les cases : amplitude qui meurt avec la vitesse.
-          const amp = Math.min(4.5, Math.abs(this.relV) * 0.3);
+          // Vite = elle RASE les cases ; lente = elle tombe dedans et rebondit.
+          const amp = Math.max(0, Math.min(4.5, (9 - Math.abs(this.relV)) * 0.7));
           this.ballR = 41 + amp * Math.abs(Math.sin(Math.PI * this.relPos));
           const idxNow = Math.floor(this.relPos);
           if (idxNow !== this.lastTickIdx && this.tickCooldown <= 0) {
             this.lastTickIdx = idxNow;
-            this.tickCooldown = 0.02;
-            sfx.rouletteTick(Math.min(1, Math.abs(this.relV) / 16));
-            if (Math.abs(this.relV) > 10) fx.shake(0.3);
+            // À grande vitesse, un tic sur deux : crépitement, pas mitraillette.
+            if (Math.abs(this.relV) <= 14 || idxNow % 2 === 0) {
+              this.tickCooldown = 0.02;
+              sfx.rouletteTick(Math.min(1, Math.abs(this.relV) / 18));
+              if (Math.abs(this.relV) > 10) fx.shake(0.25);
+            }
           }
         }
       }
@@ -471,6 +554,7 @@ class RouletteScene implements Scene {
     ctx.fillStyle = PAL.feltDark;
     ctx.fillRect(150, 114, 330, 2);
 
+    this.hoverHit = this.phase === 'bet' ? spotAt(pointer.x, pointer.y) : null;
     this.drawWheel(ctx);
     this.drawResultPanel(ctx);
     this.drawHistory(ctx);
@@ -481,15 +565,9 @@ class RouletteScene implements Scene {
     drawText(ctx, 'MISE TOTALE : ' + fmtChips(this.totalBet()) + ' · MAX ' + fmtChips(maxBet()) + ' PAR CASE', 315, 148, PAL.grayLight, {
       align: 'center',
     });
-    if (this.phase === 'bet') {
-      // Infobulle de la case survolée.
-      for (const c of CELLS) {
-        if (inRect(pointer.x, pointer.y, c.x, c.y, c.w, c.h)) {
-          const mult = payoutMult(c.spot);
-          drawText(ctx, spotLabel(c.spot) + ' · PAIE ' + (mult - 1) + ':1', 315, 160, PAL.cyan, { align: 'center' });
-          break;
-        }
-      }
+    if (this.phase === 'bet' && this.hoverHit) {
+      const mult = payoutMult(this.hoverHit.spot);
+      drawText(ctx, spotLabel(this.hoverHit.spot) + ' · PAIE ' + (mult - 1) + ':1', 315, 160, PAL.cyan, { align: 'center' });
     }
 
     drawDock(ctx);
@@ -616,6 +694,18 @@ class RouletteScene implements Scene {
 
   private drawHistory(ctx: CanvasRenderingContext2D): void {
     if (this.history.length === 0) return;
+    // Numéro chaud : celui qui insiste dans les derniers tirages.
+    const counts = new Map<number, number>();
+    for (const n of this.history) counts.set(n, (counts.get(n) ?? 0) + 1);
+    let hot = -1;
+    let hc = 1;
+    for (const [n, c] of counts) {
+      if (c > hc) {
+        hot = n;
+        hc = c;
+      }
+    }
+    if (hot >= 0) drawText(ctx, 'CHAUD : ' + hot + ' (×' + hc + ')', 150, 207, PAL.orange);
     this.history.forEach((n, i) => {
       const x = 30 + i * 10;
       const col = numberColor(n);
@@ -628,6 +718,16 @@ class RouletteScene implements Scene {
 
   private drawBoard(ctx: CanvasRenderingContext2D): void {
     const flashOn = this.winFlashT > 0 && Math.floor(this.winFlashT * 8) % 2 === 0;
+    // Le groupe éclairé par le survol : survoler NOIR allume tous les noirs,
+    // une frontière allume ses deux numéros, un carré ses quatre.
+    const hl = new Set<number>();
+    const hs = this.hoverHit?.spot;
+    if (hs && hs.kind !== 'num') {
+      for (let n = 1; n <= 36; n++) if (spotWins(hs, n)) hl.add(n);
+    }
+    const hoverKey = hs ? spotKey(hs) : '';
+    if (this.hoverHit) requestHand();
+
     for (const c of CELLS) {
       const key = spotKey(c.spot);
       let bg: string = PAL.night2;
@@ -638,26 +738,40 @@ class RouletteScene implements Scene {
       }
       if (c.spot.kind === 'red') txt = PAL.red;
       if (c.spot.kind === 'black') txt = PAL.grayLight;
-      const isWin = this.winKeys.has(key) && flashOn;
+      const isWin = flashOn && (this.winKeys.has(key) || (c.spot.kind === 'num' && this.winNumbers.has(c.spot.n)));
       if (isWin) {
         bg = PAL.gold;
         txt = PAL.ink;
       }
       ctx.fillStyle = bg;
       ctx.fillRect(c.x, c.y, c.w, c.h);
-      const hover = this.phase === 'bet' && inRect(pointer.x, pointer.y, c.x, c.y, c.w, c.h);
-      if (hover) requestHand();
-      cutRectOutline(ctx, c.x, c.y, c.w, c.h, hover ? PAL.gold : PAL.night3);
-      drawText(ctx, c.label, c.x + (c.w >> 1), c.y + 3, txt, { align: 'center' });
-      // Jetons posés.
-      const bet = this.bets.get(key);
-      if (bet) {
-        const amt = bet.chips.reduce((a, b) => a + b, 0);
-        const cx = c.x + (c.w >> 1);
-        const cy = c.y + (c.h >> 1) + 2;
-        drawChip(ctx, cx, cy, 5, bet.chips[bet.chips.length - 1]);
-        drawText(ctx, fmtChips(amt), cx, cy - 2, PAL.white, { align: 'center', outline: PAL.black });
+      const lit = c.spot.kind === 'num' && hl.has(c.spot.n);
+      if (lit && !isWin) {
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = PAL.white;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.globalAlpha = 1;
       }
+      const hover = hoverKey === key;
+      cutRectOutline(ctx, c.x, c.y, c.w, c.h, hover || lit ? PAL.gold : PAL.night3);
+      drawText(ctx, c.label, c.x + (c.w >> 1), c.y + 3, txt, { align: 'center' });
+    }
+
+    // Marqueur du survol d'une frontière ou d'un croisement.
+    if (hs && (hs.kind === 'split' || hs.kind === 'corner')) {
+      const { px, py } = this.hoverHit!;
+      ctx.fillStyle = PAL.gold;
+      ctx.fillRect(px - 3, py - 1, 7, 3);
+      ctx.fillRect(px - 1, py - 3, 3, 7);
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(px, py, 1, 1);
+    }
+
+    // Les jetons posés, par-dessus tout (cases, frontières, croisements).
+    for (const bet of this.bets.values()) {
+      const amt = bet.chips.reduce((a, b) => a + b, 0);
+      drawChip(ctx, bet.px, bet.py + 2, 5, bet.chips[bet.chips.length - 1]);
+      drawText(ctx, fmtChips(amt), bet.px, bet.py - 2, PAL.white, { align: 'center', outline: PAL.black });
     }
   }
 }

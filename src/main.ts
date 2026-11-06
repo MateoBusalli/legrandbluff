@@ -92,6 +92,11 @@ if (sceneParam && SCENES[sceneParam]) switchNow(sceneParam);
 if (params.get('act')) current.demo?.();
 const dbgParam = params.get('dbg');
 if (dbgParam) current.debug?.(dbgParam);
+const pxParam = params.get('px');
+if (pxParam !== null) {
+  pointer.x = Number(pxParam) || 0;
+  pointer.y = Number(params.get('py') ?? '0') || 0;
+}
 const warp = parseFloat(params.get('warp') ?? '0');
 if (warp > 0) {
   for (let i = 0; i < warp * 60; i++) {

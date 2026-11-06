@@ -68,6 +68,13 @@ export function spend(n: number): boolean {
   return true;
 }
 
+/** Victoires d'affilée, tous jeux confondus (la flamme de la barre du haut). */
+let streak = 0;
+
+export function winStreak(): number {
+  return streak;
+}
+
 export interface ResultInfo {
   /** Niveaux gagnés pendant cette résolution (0 la plupart du temps). */
   levelsGained: number;
@@ -86,8 +93,11 @@ export function registerResult(game: GameId, wagered: number, returned: number):
   st.net += returned - wagered;
   if (returned > wagered) {
     st.won += 1;
+    streak += 1;
     const gain = returned - wagered;
     if (gain > profile.bestWin) profile.bestWin = gain;
+  } else if (returned < wagered) {
+    streak = 0;
   }
   // La machine à sous ne rapporte que la moitié de l'XP : ses tours sont trop
   // rapides pour peser autant qu'une main jouée.

@@ -5,7 +5,7 @@ import { SCREEN } from '../config';
 import { PAL } from '../palette';
 import { pointer } from '../input';
 import { profile } from '../save';
-import { level, levelProgress } from '../economy';
+import { level, levelProgress, winStreak } from '../economy';
 import { settings, saveSettings } from '../settings';
 import { synth } from '../audio/synth';
 import { sfx } from '../audio/sfx';
@@ -27,6 +27,8 @@ class Hud {
   private bumpT = 0;
   private gainAcc = 0;
   private gainAccT = 0;
+  private lastStreak = 0;
+  private streakPopT = 0;
   showBack = true;
   title = '';
 
@@ -55,6 +57,11 @@ class Hud {
     }
     this.flashT = Math.max(0, this.flashT - dt);
     this.bumpT = Math.max(0, this.bumpT - dt);
+    this.streakPopT = Math.max(0, this.streakPopT - dt);
+    if (winStreak() !== this.lastStreak) {
+      if (winStreak() > this.lastStreak) this.streakPopT = 0.4;
+      this.lastStreak = winStreak();
+    }
     this.roller.update(dt);
   }
 
@@ -77,15 +84,23 @@ class Hud {
     }
     if (this.title) drawText(ctx, this.title, 240, 4, PAL.creamShade, { align: 'center' });
 
-    // Niveau + barre d'XP.
+    // Série de victoires en cours, tous jeux confondus.
+    if (winStreak() >= 2) {
+      const pop = 1 + 0.5 * easeOutBack(clamp(this.streakPopT / 0.4, 0, 1));
+      const hot = winStreak() >= 5;
+      drawTextScaled(ctx, '★ SÉRIE ×' + winStreak(), 76, 6, hot ? PAL.red : PAL.orange, pop);
+    }
+
+    // Niveau + barre d'XP (elle s'excite tout près du niveau suivant).
     const lvlStr = 'NIV ' + level();
     const lvlX = 300;
     drawText(ctx, lvlStr, lvlX, 4, PAL.violet);
     const bw = 24;
     const bx = lvlX + textWidth(lvlStr) + 4;
+    const almost = levelProgress() > 0.9 && Math.floor(performance.now() / 180) % 2 === 0;
     ctx.fillStyle = PAL.night2;
     ctx.fillRect(bx, 5, bw, 3);
-    ctx.fillStyle = PAL.violet;
+    ctx.fillStyle = almost ? PAL.pink : PAL.violet;
     ctx.fillRect(bx, 5, Math.round(bw * levelProgress()), 3);
 
     // Pastille de jetons.

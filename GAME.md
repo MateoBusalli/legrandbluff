@@ -34,8 +34,13 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
 - Quitter en cours de manche rembourse les mises engagées.
 
 ### Roulette (`scenes/roulette.ts`, `game/roulette.ts`)
-- Européenne (un seul zéro). Plein 35:1, douzaines/colonnes 2:1, chances simples 1:1.
-- On sélectionne un jeton, on clique les cases ; clic droit reprend.
+- Européenne (un seul zéro). Plein 35:1, **à cheval 17:1** (frontière entre deux
+  numéros), **carré 8:1** (croisement de quatre), douzaines/colonnes 2:1, chances simples 1:1.
+- On sélectionne un jeton, on clique les cases — ou les frontières/croisements,
+  marqués d'une croix dorée au survol ; clic droit reprend.
+- **Survol de groupe** : survoler NOIR (ou pair, douzaine, colonne…) éclaire toutes
+  les cases couvertes ; une frontière éclaire ses deux numéros, un carré ses quatre.
+- **Numéro chaud** affiché sous l'historique (celui qui insiste).
 - La bille est **décidée d'avance** (tirage uniforme honnête), l'animation converge
   vers la case : cliquetis au passage des cases, ticker du numéro courant au moyeu.
 - Historique des 12 derniers numéros.
@@ -97,6 +102,10 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
   choisie parmi les occurrences du numéro tiré (durée ~0,6–2 s) — elle s'arrête donc
   EXACTEMENT sur le résultat, continuité garantie par construction. Rebond par case,
   tics au passage, case gagnante qui clignote, bille à liseré noir.
+- **Série de victoires** tous jeux confondus : « ★ SÉRIE ×N » dans la barre du haut
+  (rouge à partir de 5, succès EN FEU), remise à zéro à la première perte.
+- La barre d'XP du haut pulse en rose au-delà de 90 % du niveau.
+- Favicon : jeton doré au 7 rouge, en data-URI SVG dans `index.html` (zéro asset).
 - Sauvegarde : `localStorage` clé `tripot-save-v1` (profil) et `tripot-settings-v1` (réglages).
 
 ### Équité des tirages (réponse à « c'est hardcodé ? »)

@@ -16,6 +16,8 @@ export const ACH_DEFS: AchDef[] = [
   { id: 'bj-charlie', name: 'CINQ CARTES', desc: 'Gagner avec 5 cartes ou plus' },
   { id: 'roulette-plein', name: 'NUMÉRO PLEIN', desc: 'Toucher un numéro plein' },
   { id: 'roulette-serie', name: 'MAIN CHAUDE', desc: '3 tours gagnants de suite' },
+  { id: 'roulette-cheval', name: 'À CHEVAL !', desc: 'Gagner à cheval ou en carré' },
+  { id: 'streak-5', name: 'EN FEU', desc: "5 victoires d'affilée, tous jeux" },
   { id: 'poker-full', name: 'FULL HOUSE', desc: 'Full ou mieux au poker' },
   { id: 'poker-royal', name: 'QUINTE ROYALE', desc: 'La main parfaite' },
   { id: 'gamble-3', name: 'TÊTE BRÛLÉE', desc: '3 quitte-ou-double de suite' },

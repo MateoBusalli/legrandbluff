@@ -15,6 +15,8 @@ export function numberColor(n: number): 'green' | 'red' | 'black' {
 
 export type BetSpot =
   | { kind: 'num'; n: number }
+  | { kind: 'split'; a: number; b: number }
+  | { kind: 'corner'; ns: [number, number, number, number] }
   | { kind: 'red' }
   | { kind: 'black' }
   | { kind: 'even' }
@@ -26,6 +28,8 @@ export type BetSpot =
 
 export function spotKey(s: BetSpot): string {
   if (s.kind === 'num') return 'n' + s.n;
+  if (s.kind === 'split') return 's' + s.a + '-' + s.b;
+  if (s.kind === 'corner') return 'q' + s.ns.join('-');
   if (s.kind === 'dozen') return 'd' + s.i;
   if (s.kind === 'col') return 'c' + s.i;
   return s.kind;
@@ -35,6 +39,10 @@ export function spotLabel(s: BetSpot): string {
   switch (s.kind) {
     case 'num':
       return 'NUMÉRO ' + s.n;
+    case 'split':
+      return 'À CHEVAL ' + s.a + '-' + s.b;
+    case 'corner':
+      return 'CARRÉ ' + s.ns.join('-');
     case 'red':
       return 'ROUGE';
     case 'black':
@@ -54,9 +62,12 @@ export function spotLabel(s: BetSpot): string {
   }
 }
 
-/** Multiplicateur du retour total (mise comprise) : plein 36×, douzaine 3×, chances simples 2×. */
+/** Multiplicateur du retour total (mise comprise) : plein 36×, à cheval 18×,
+ *  carré 9×, douzaine/colonne 3×, chances simples 2×. */
 export function payoutMult(s: BetSpot): number {
   if (s.kind === 'num') return 36;
+  if (s.kind === 'split') return 18;
+  if (s.kind === 'corner') return 9;
   if (s.kind === 'dozen' || s.kind === 'col') return 3;
   return 2;
 }
@@ -66,6 +77,10 @@ export function spotWins(s: BetSpot, n: number): boolean {
   switch (s.kind) {
     case 'num':
       return s.n === n;
+    case 'split':
+      return s.a === n || s.b === n;
+    case 'corner':
+      return s.ns.includes(n);
     case 'red':
       return n > 0 && RED_NUMBERS.has(n);
     case 'black':
