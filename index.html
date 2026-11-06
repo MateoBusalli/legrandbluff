@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>LE GRAND BLUFF</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #07060a;
+        overflow: hidden;
+        height: 100%;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        position: absolute;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <script>
+      // Filet de sécurité : toute erreur au boot s'affiche au lieu d'un écran noir.
+      window.addEventListener('error', (e) => {
+        const pre = document.createElement('pre');
+        pre.style.cssText = 'position:fixed;top:0;left:0;color:#d9323e;background:#07060a;padding:8px;z-index:9;font:12px monospace;white-space:pre-wrap;';
+        pre.textContent = 'ERREUR : ' + e.message + '\n' + (e.filename || '') + ':' + (e.lineno || '');
+        document.body.appendChild(pre);
+      });
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

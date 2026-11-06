@@ -1,0 +1,53 @@
+// Règlement d'une partie : crédit des gains, stats, XP, montée de niveau, succès globaux.
+
+import { grant, registerResult, maxBetFor, levelTitle } from '../economy';
+import { missionEvent } from './missions';
+import type { GameId } from '../save';
+import { sfx } from '../audio/sfx';
+import { toast } from '../render/toast';
+import { fx } from '../render/fx';
+import { hud, CHIP_TARGET } from '../render/hud';
+import { checkGlobals, unlock } from '../achievements';
+import { fmtChips } from '../util';
+import { rfloat } from '../rng';
+
+/**
+ * Gain visuel : des jetons s'envolent du point de gain vers le compteur de la
+ * barre du haut, chacun fait tinter et sursauter le compteur à l'arrivée.
+ */
+export function payoutFlight(x: number, y: number, amount: number): void {
+  if (amount <= 0) return;
+  const n = Math.max(3, Math.min(12, 3 + Math.round(amount / 40)));
+  // Valeur visuelle des jetons : à peu près amount / n.
+  const denoms = [1000, 500, 100, 25, 5, 1];
+  const per = amount / n;
+  const denom = denoms.find((d) => d <= per) ?? 1;
+  for (let i = 0; i < n; i++) {
+    const idx = i;
+    fx.chipFly(x + rfloat(-10, 10), y + rfloat(-6, 6), CHIP_TARGET.x, CHIP_TARGET.y, denom, {
+      delay: i * 0.07,
+      dur: 0.5,
+      arc: 36,
+      onArrive: () => {
+        sfx.coin(idx);
+        hud.bump();
+      },
+    });
+  }
+}
+
+export function settle(game: GameId, wagered: number, returned: number): void {
+  if (returned > 0) grant(returned);
+  if (wagered >= 1000) unlock('high-roller');
+  const info = registerResult(game, wagered, returned);
+  if (info.levelsGained > 0) {
+    // Monter de niveau rapporte des jetons, en plus de relever la mise max.
+    const bonus = info.newLevel * 250;
+    grant(bonus);
+    sfx.levelUp();
+    fx.confettiBurst(240, 110, 50);
+    toast(`NIVEAU ${info.newLevel} · ${levelTitle(info.newLevel)}`, `+${fmtChips(bonus)} JETONS · MISE MAX ${fmtChips(maxBetFor(info.newLevel))}`);
+  }
+  checkGlobals(info.newLevel);
+  missionEvent(game, wagered, returned);
+}
