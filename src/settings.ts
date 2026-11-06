@@ -12,6 +12,8 @@ export interface Settings {
   fast: boolean;
   /** Animations abusées (façon CloverPit) : gel d'image, coup de zoom, ondes de choc. */
   juice: boolean;
+  /** Pseudo du duel en ligne, retenu d'une fois sur l'autre. */
+  pseudo: string;
 }
 
 function load(): Settings {
@@ -26,12 +28,13 @@ function load(): Settings {
         shake: s.shake !== false,
         fast: !!s.fast,
         juice: s.juice !== false,
+        pseudo: typeof s.pseudo === 'string' ? s.pseudo : '',
       };
     }
   } catch {
     // Sauvegarde illisible : on repart des valeurs par défaut.
   }
-  return { volume: 0.8, muted: false, music: true, shake: true, fast: false, juice: true };
+  return { volume: 0.8, muted: false, music: true, shake: true, fast: false, juice: true, pseudo: '' };
 }
 
 export const settings: Settings = load();

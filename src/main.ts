@@ -23,6 +23,8 @@ import { rouletteScene } from './scenes/roulette';
 import { pokerScene } from './scenes/poker';
 import { slotsScene } from './scenes/slots';
 import { holdemScene } from './scenes/holdem';
+import { duelLobbyScene } from './scenes/duelLobby';
+import { duelHoldemScene } from './scenes/duelHoldem';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 canvas.style.cursor = 'none';
@@ -36,6 +38,8 @@ const SCENES: Record<SceneName, Scene> = {
   poker: pokerScene,
   slots: slotsScene,
   holdem: holdemScene,
+  duelLobby: duelLobbyScene,
+  duelHoldem: duelHoldemScene,
 };
 
 let current: Scene = lobbyScene;
@@ -143,6 +147,7 @@ window.addEventListener('keydown', (e) => {
   synth.unlock();
   if (e.code === 'Space') e.preventDefault();
   if (wipePending) return;
+  if (e.key.length === 1) current.keyChar?.(e.key);
   const consumed = current.key?.(e.code);
   if (!consumed && e.code === 'Escape' && currentName !== 'lobby') go('lobby');
 });

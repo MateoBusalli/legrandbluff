@@ -118,6 +118,26 @@ Rien n'est truqué, tout vient de `Math.random` via `rng.ts` :
 9. Roulette : la bille pouvait « se téléporter » à l'entrée des rebonds — le premier
    rebond part désormais de sa position réelle, et la bille logée suit un angle continu.
 
+## 3 bis. Duel hold'em en ligne (`server/relay.ts`, `src/net/`, `scenes/duelLobby.ts`, `scenes/duelHoldem.ts`)
+
+Architecture retenue : **hôte-autoritaire sur relais WebSocket** (pattern Overcue).
+- Le **relais** (Deno Deploy, gratuit) ne connaît rien au jeu : un code à 4 lettres met
+  deux joueurs en relation, puis il recopie les messages. Déploiement :
+  `~/Documents/grandbluff-relay.sh deploy` → `wss://grandbluff-relay.mateobusalli.deno.net`
+  (adresse dans `src/net/relay.ts`, surchargée par `?relay=ws://localhost:8000` pour tester).
+- L'**hôte est la banque** : il fait tourner le moteur pur (`game/holdemDuel.ts`) et pousse
+  des **instantanés orientés** (« vous / lui ») ; l'invité affiche et renvoie `{t:'act'}`.
+  L'information cachée est respectée : l'invité ne reçoit les cartes adverses qu'à l'abattage.
+- Les **deux côtés passent par le même `applySnap`** : mêmes animations (diffs du tableau,
+  flips, jetons), même économie — chacun débite/encaisse SES propres jetons au fil des
+  instantanés, et `settle('holdem', …)` au résultat. Quitter en cours de main rembourse.
+- Salon : UI reprise d'Overcue (pseudo mémorisé, code 4 cases, attente, erreurs
+  unknown/full/expired/offline). Accès : bouton DUEL EN LIGNE sur la table de hold'em.
+- Testé : relais (création/jonction/plein/inconnu/relai bidirectionnel/départ) et moteur
+  (32 assertions : blindes, conservation du pot, fold, bornage des relances, runout tapis).
+- Pourquoi pas WebRTC : au tour par tour la latence est indifférente, le WSS passe tous
+  les NAT, et le relais fait 150 lignes. Le P2P reste la carte « zéro serveur » future.
+
 ## 4. Architecture
 
 ```

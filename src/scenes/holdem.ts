@@ -10,6 +10,7 @@ import { newDeck, type Card } from '../game/deck';
 import { bestOf, handStrength, aiDecide, CAT_NAMES, PATRON_LINES } from '../game/holdem';
 import { settle, payoutFlight } from '../game/settle';
 import { unlock } from '../achievements';
+import { go } from '../nav';
 import { shuffle, pick } from '../rng';
 import { sfx } from '../audio/sfx';
 import { fx } from '../render/fx';
@@ -510,6 +511,15 @@ class HoldemScene implements Scene {
         enabled: profile.chips >= this.bb * STACK_BB,
         onClick: () => this.startHand(),
       });
+      btns.push({
+        x: 172,
+        y: 228,
+        w: 104,
+        h: 30,
+        label: 'DUEL EN LIGNE',
+        accent: PAL.violet,
+        onClick: () => go('duelLobby'),
+      });
     } else if (this.phase === 'acting') {
       const toCall = this.toCallOf(0);
       const callAll = toCall >= this.stacks[0];
@@ -665,7 +675,7 @@ class HoldemScene implements Scene {
       cutRect(ctx, 60, 228, 74, 30, PAL.night0);
       cutRectOutline(ctx, 60, 228, 74, 30, PAL.creamShade);
       drawTextScaled(ctx, fmtChips(this.bb), 97, 243, PAL.gold, 1.4);
-      drawText(ctx, 'CAVE ' + fmtChips(this.bb * STACK_BB) + ' · GAGNEZ SON TAPIS', 244, 243, PAL.gray, { align: 'center' });
+      drawText(ctx, 'CAVE ' + fmtChips(this.bb * STACK_BB), 314, 240, PAL.gray, { align: 'center' });
     }
     for (const b of this.buttons()) drawButton(ctx, b);
   }

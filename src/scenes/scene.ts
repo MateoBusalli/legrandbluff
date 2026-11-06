@@ -16,6 +16,8 @@ export interface Scene {
   wheel?(dy: number): void;
   /** Renvoie true si la touche a été consommée (sinon Échap ramène à la salle). */
   key?(code: string): boolean | void;
+  /** Caractère tapé (saisie de pseudo, de code de salon…). */
+  keyChar?(ch: string): void;
   /** Harnais de debug (?scene=…&act=1) : joue une action représentative. */
   demo?(): void;
   /** Harnais de debug (?dbg=…) : état interne à exposer (onglet d'overlay…). */

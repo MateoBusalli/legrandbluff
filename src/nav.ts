@@ -1,6 +1,6 @@
 // Navigation entre scènes sans import circulaire : main.ts fournit l'implémentation.
 
-export type SceneName = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'slots' | 'holdem';
+export type SceneName = 'lobby' | 'blackjack' | 'roulette' | 'poker' | 'slots' | 'holdem' | 'duelLobby' | 'duelHoldem';
 
 let navFn: (s: SceneName) => void = () => {};
 
