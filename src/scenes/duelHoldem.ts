@@ -5,6 +5,7 @@
 
 import { SCREEN } from '../config';
 import { PAL } from '../palette';
+import { felts } from '../theme';
 import { profile } from '../save';
 import { maxBet, spend, grant } from '../economy';
 import {
@@ -604,36 +605,36 @@ class DuelHoldemScene implements Scene {
 
   draw(ctx: CanvasRenderingContext2D): void {
     const s = this.snap;
-    ctx.fillStyle = PAL.felt;
+    ctx.fillStyle = felts().felt;
     ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
     ctx.globalAlpha = 0.14;
-    for (let r = 150; r > 0; r -= 50) pixelCircle(ctx, 240, 100, r, PAL.feltLight);
+    for (let r = 150; r > 0; r -= 50) pixelCircle(ctx, 240, 100, r, felts().light);
     ctx.globalAlpha = 1;
     ctx.fillStyle = PAL.woodDark;
     ctx.fillRect(0, 13, SCREEN.width, 5);
     ctx.fillStyle = PAL.woodHi;
     ctx.fillRect(0, 13, SCREEN.width, 1);
-    drawText(ctx, 'DUEL EN LIGNE · ' + this.myName + ' CONTRE ' + this.hisName, 240, 64, PAL.feltLamp, { align: 'center' });
+    drawText(ctx, 'DUEL EN LIGNE · ' + this.myName + ' CONTRE ' + this.hisName, 240, 64, felts().lamp, { align: 'center' });
 
     if (!s) return;
 
     // Emplacements du tableau + cartes.
     for (let i = 0; i < 5; i++) {
-      if (i >= s.board.length) cutRectOutline(ctx, BOARD_X(i), BOARD_Y, CARD_W, CARD_H, PAL.feltLamp);
+      if (i >= s.board.length) cutRectOutline(ctx, BOARD_X(i), BOARD_Y, CARD_W, CARD_H, felts().lamp);
     }
     for (const sp of this.boardSprites) sp.draw(ctx);
 
     const potTotalView = s.pot + s.yourBet + s.hisBet;
     if (potTotalView > 0 && s.phase !== 'lobby') {
-      drawTextScaled(ctx, 'POT ' + fmtChips(potTotalView), 240, 76, PAL.gold, 1.3, { outline: PAL.feltDark });
+      drawTextScaled(ctx, 'POT ' + fmtChips(potTotalView), 240, 76, PAL.gold, 1.3, { outline: felts().dark });
     }
     if (s.hisBet > 0) {
       drawChipStack(ctx, 310, 34, s.hisBet);
-      drawText(ctx, fmtChips(s.hisBet), 310, 42, PAL.gold, { align: 'center', outline: PAL.feltDark });
+      drawText(ctx, fmtChips(s.hisBet), 310, 42, PAL.gold, { align: 'center', outline: felts().dark });
     }
     if (s.yourBet > 0) {
       drawChipStack(ctx, 310, 152, s.yourBet);
-      drawText(ctx, fmtChips(s.yourBet), 310, 160, PAL.gold, { align: 'center', outline: PAL.feltDark });
+      drawText(ctx, fmtChips(s.yourBet), 310, 160, PAL.gold, { align: 'center', outline: felts().dark });
     }
 
     for (const sp of this.hisSprites) sp.draw(ctx);
@@ -644,11 +645,11 @@ class DuelHoldemScene implements Scene {
       pixelCircle(ctx, 186, dealerY, 6, PAL.cream);
       drawText(ctx, 'D', 186, dealerY - 2, PAL.ink, { align: 'center' });
 
-      drawText(ctx, this.hisName, 80, 34, PAL.cream, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, 'TAPIS ' + fmtChips(s.hisStack), 80, 44, PAL.gold, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, this.myName, 80, 150, PAL.cream, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, 'TAPIS ' + fmtChips(s.yourStack), 80, 160, PAL.gold, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, STREET_NAMES[s.street], 130, 86, PAL.feltLamp, { align: 'center' });
+      drawText(ctx, this.hisName, 80, 34, PAL.cream, { align: 'center', outline: felts().dark });
+      drawText(ctx, 'TAPIS ' + fmtChips(s.hisStack), 80, 44, PAL.gold, { align: 'center', outline: felts().dark });
+      drawText(ctx, this.myName, 80, 150, PAL.cream, { align: 'center', outline: felts().dark });
+      drawText(ctx, 'TAPIS ' + fmtChips(s.yourStack), 80, 160, PAL.gold, { align: 'center', outline: felts().dark });
+      drawText(ctx, STREET_NAMES[s.street], 130, 86, felts().lamp, { align: 'center' });
     }
 
     // Qui parle : trois points qui respirent côté adverse.

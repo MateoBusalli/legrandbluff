@@ -24,6 +24,8 @@ export interface MissionSave {
   progress: number;
   reward: number;
   done: boolean;
+  /** Mission dorée : débloquée quand les trois du jour sont faites. */
+  golden?: boolean;
 }
 
 export interface Profile {
@@ -38,6 +40,8 @@ export interface Profile {
   missions: { date: string; list: MissionSave[] };
   /** Jackpot progressif de la machine à sous. */
   jackpot: number;
+  /** Quinté du jour : cinq numéros de roulette gratuits. */
+  ticket: { date: string; numbers: number[]; won: boolean };
 }
 
 function freshStats(): GameStats {
@@ -56,6 +60,7 @@ function fresh(): Profile {
     stats: { bj: freshStats(), roulette: freshStats(), poker: freshStats(), slots: freshStats(), holdem: freshStats() },
     missions: { date: '', list: [] },
     jackpot: 1000,
+    ticket: { date: '', numbers: [], won: false },
   };
 }
 

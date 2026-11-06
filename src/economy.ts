@@ -2,6 +2,7 @@
 // L'XP = total misé. Chaque niveau relève la mise max : la progression EST la récompense.
 
 import { profile, save, type GameId } from './save';
+import { settings } from './settings';
 
 /** XP cumulée nécessaire pour ATTEINDRE le niveau l (niveau 1 = 0).
  *  Courbe longue : un niveau doit se mériter sur plusieurs sessions. */
@@ -43,8 +44,18 @@ export function level(): number {
   return levelFor(profile.xp);
 }
 
+/** Salle VIP : niveau 8 requis, et l'interrupteur dans la salle. */
+export function vipActive(): boolean {
+  return settings.vip && level() >= 8;
+}
+
+/** Tout se mise ×10 en salle VIP. */
+export function vipMult(): number {
+  return vipActive() ? 10 : 1;
+}
+
 export function maxBet(): number {
-  return maxBetFor(level());
+  return maxBetFor(level()) * vipMult();
 }
 
 /** Progression vers le niveau suivant, dans [0, 1]. */

@@ -16,6 +16,11 @@ export const PAL = {
   feltLight: '#164b34',
   feltLamp: '#1e6143',
 
+  vfeltDark: '#1f0b30',
+  vfelt: '#2c1242',
+  vfeltLight: '#381a52',
+  vfeltLamp: '#4b2a6e',
+
   cream: '#f3e9cf',
   creamShade: '#c9b791',
   white: '#ffffff',

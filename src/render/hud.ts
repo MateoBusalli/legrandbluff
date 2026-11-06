@@ -5,7 +5,7 @@ import { SCREEN } from '../config';
 import { PAL } from '../palette';
 import { pointer } from '../input';
 import { profile } from '../save';
-import { level, levelProgress, winStreak } from '../economy';
+import { level, levelProgress, winStreak, vipActive } from '../economy';
 import { settings, saveSettings } from '../settings';
 import { synth } from '../audio/synth';
 import { sfx } from '../audio/sfx';
@@ -97,6 +97,10 @@ class Hud {
     drawText(ctx, lvlStr, lvlX, 4, PAL.violet);
     const bw = 24;
     const bx = lvlX + textWidth(lvlStr) + 4;
+    if (vipActive()) {
+      cutRect(ctx, bx + bw + 6, 2, 20, 9, PAL.violetDark);
+      drawText(ctx, 'VIP', bx + bw + 9, 4, PAL.gold);
+    }
     const almost = levelProgress() > 0.9 && Math.floor(performance.now() / 180) % 2 === 0;
     ctx.fillStyle = PAL.night2;
     ctx.fillRect(bx, 5, bw, 3);

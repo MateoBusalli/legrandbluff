@@ -3,10 +3,11 @@
 // aux deux tiers du pot, tapis. Le patron réfléchit, parle, et bluffe parfois.
 
 import { SCREEN } from '../config';
-import { PAL } from '../palette';
+import { PAL, SUIT_COLORS } from '../palette';
+import { felts } from '../theme';
 import { profile } from '../save';
-import { maxBet, spend, grant } from '../economy';
-import { newDeck, type Card } from '../game/deck';
+import { maxBet, spend, grant, vipMult } from '../economy';
+import { newDeck, rankLabel, SUIT_CH, type Card } from '../game/deck';
 import { bestOf, handStrength, aiDecide, CAT_NAMES, PATRON_LINES } from '../game/holdem';
 import { settle, payoutFlight } from '../game/settle';
 import { unlock } from '../achievements';
@@ -24,6 +25,7 @@ import {
   cutRect,
   cutRectOutline,
   pixelCircle,
+  panel,
   drawDock,
   drawPlaque,
   type Button,
@@ -52,6 +54,7 @@ class HoldemScene implements Scene {
   title = "TEXAS HOLD'EM";
 
   private phase: Phase = 'setup';
+  private handNo = 0;
   private bbIdx = 0;
   private bb = 10;
   private dealerIsPlayer = false;
@@ -77,6 +80,10 @@ class HoldemScene implements Scene {
 
   private msg = 'CHOISISSEZ VOTRE CAVE';
   private msgColor: string = PAL.creamShade;
+  /** Journal des mains : les cartes du patron y sont TOUJOURS révélées — même ses bluffs. */
+  private log: { no: number; my: Card[]; his: Card[]; board: Card[]; label: string; net: number }[] = [];
+  private logOpen = false;
+  private logScroll = 0;
   private bubble = '';
   private bubbleT = 0;
   private sched = new Scheduler();
@@ -101,7 +108,7 @@ class HoldemScene implements Scene {
 
   private allowedBBs(): number[] {
     const cap = Math.max(10, maxBet() / 10);
-    return BBS.filter((b) => b <= cap);
+    return BBS.map((b) => b * vipMult()).filter((b) => b <= cap);
   }
 
   private fixBB(): void {
@@ -123,6 +130,11 @@ class HoldemScene implements Scene {
     sfx.click();
   }
 
+  private record(label: string, net: number): void {
+    this.log.unshift({ no: this.handNo, my: [...this.myHole], his: [...this.aiHole], board: [...this.board], label, net });
+    if (this.log.length > 24) this.log.pop();
+  }
+
   private say(line: string): void {
     this.bubble = line;
     this.bubbleT = 2.4;
@@ -141,6 +153,7 @@ class HoldemScene implements Scene {
     unlock('first-bet');
     this.sched.clear();
     this.phase = 'dealing';
+    this.handNo++;
     this.dealerIsPlayer = !this.dealerIsPlayer;
     this.deck = shuffle(newDeck());
     this.myHole = [this.deck.pop()!, this.deck.pop()!];
@@ -425,6 +438,7 @@ class HoldemScene implements Scene {
     if (folder === 1) {
       const returned = potTotal;
       const net = returned - this.myCommit;
+      this.record('IL SE COUCHE', net);
       this.msg = 'LE PATRON SE COUCHE · +' + fmtChips(net);
       this.msgColor = PAL.green;
       if (net > 0) {
@@ -437,6 +451,7 @@ class HoldemScene implements Scene {
       // Ses cartes repartent, face cachée : le doute reste.
       this.aiSprites.forEach((s, i) => s.moveTo(DECK_POS.x, DECK_POS.y, 0.35, i * 0.08));
     } else {
+      this.record('VOUS COUCHEZ', -this.myCommit);
       this.msg = 'VOUS VOUS COUCHEZ · −' + fmtChips(this.myCommit);
       this.msgColor = PAL.red;
       this.say(pick(PATRON_LINES.win));
@@ -459,6 +474,7 @@ class HoldemScene implements Scene {
       if (mine.score > his.score) {
         returned = potTotal;
         const net = returned - this.myCommit;
+        this.record(CAT_NAMES[mine.cat], net);
         this.msg = CAT_NAMES[mine.cat] + ' · +' + fmtChips(net);
         this.msgColor = PAL.green;
         banner(CAT_NAMES[mine.cat] + ' !', { big: net >= this.bb * 10, color: PAL.yellow, sub: '+' + fmtChips(net) });
@@ -470,11 +486,13 @@ class HoldemScene implements Scene {
         this.say(pick(PATRON_LINES.lose));
       } else if (mine.score === his.score) {
         returned = Math.round(potTotal / 2);
+        this.record('ÉGALITÉ · ' + CAT_NAMES[mine.cat], returned - this.myCommit);
         this.msg = 'ÉGALITÉ · ' + CAT_NAMES[mine.cat];
         this.msgColor = PAL.grayLight;
         sfx.push();
         payoutFlight(240, BOARD_Y + 16, returned);
       } else {
+        this.record(CAT_NAMES[his.cat] + ' À LUI', -this.myCommit);
         this.msg = CAT_NAMES[his.cat] + ' POUR LE PATRON · −' + fmtChips(this.myCommit);
         this.msgColor = PAL.red;
         sfx.lose();
@@ -520,6 +538,19 @@ class HoldemScene implements Scene {
         accent: PAL.violet,
         onClick: () => go('duelLobby'),
       });
+      btns.push({
+        x: 280,
+        y: 228,
+        w: 68,
+        h: 30,
+        label: 'JOURNAL',
+        enabled: this.log.length > 0,
+        visible: this.log.length > 0,
+        onClick: () => {
+          this.logOpen = true;
+          this.logScroll = 0;
+        },
+      });
     } else if (this.phase === 'acting') {
       const toCall = this.toCallOf(0);
       const callAll = toCall >= this.stacks[0];
@@ -562,10 +593,32 @@ class HoldemScene implements Scene {
   }
 
   down(x: number, y: number): void {
+    if (this.logOpen) {
+      if (clickButtons([{ x: 190, y: 232, w: 100, h: 17, label: 'RETOUR', onClick: () => (this.logOpen = false) }], x, y)) return;
+      if (!(x >= 40 && x < 440 && y >= 24 && y < 256)) {
+        this.logOpen = false;
+        sfx.click();
+      }
+      return;
+    }
     clickButtons(this.buttons(), x, y);
   }
 
+  wheel(dy: number): void {
+    if (this.logOpen) {
+      const max = Math.max(0, this.log.length * 24 - 180);
+      this.logScroll = Math.max(0, Math.min(max, this.logScroll + dy * 0.4));
+    }
+  }
+
   key(code: string): boolean {
+    if (this.logOpen) {
+      if (code === 'Escape') {
+        this.logOpen = false;
+        return true;
+      }
+      return false;
+    }
     if (code === 'Space' && (this.phase === 'setup' || this.phase === 'end')) {
       this.startHand();
       return true;
@@ -608,16 +661,16 @@ class HoldemScene implements Scene {
 
   draw(ctx: CanvasRenderingContext2D): void {
     // Tapis.
-    ctx.fillStyle = PAL.felt;
+    ctx.fillStyle = felts().felt;
     ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
     ctx.globalAlpha = 0.14;
-    for (let r = 150; r > 0; r -= 50) pixelCircle(ctx, 240, 100, r, PAL.feltLight);
+    for (let r = 150; r > 0; r -= 50) pixelCircle(ctx, 240, 100, r, felts().light);
     ctx.globalAlpha = 1;
     ctx.fillStyle = PAL.woodDark;
     ctx.fillRect(0, 13, SCREEN.width, 5);
     ctx.fillStyle = PAL.woodHi;
     ctx.fillRect(0, 13, SCREEN.width, 1);
-    drawText(ctx, "HOLD'EM TÊTE-À-TÊTE · CAVE " + fmtChips(this.bb * STACK_BB) + ' · BLINDE ' + fmtChips(this.bb), 240, 64, PAL.feltLamp, {
+    drawText(ctx, "HOLD'EM TÊTE-À-TÊTE · CAVE " + fmtChips(this.bb * STACK_BB) + ' · BLINDE ' + fmtChips(this.bb), 240, 64, felts().lamp, {
       align: 'center',
     });
 
@@ -625,22 +678,22 @@ class HoldemScene implements Scene {
 
     // Emplacements du tableau (cadres des cartes à venir) + cartes.
     for (let i = 0; i < 5; i++) {
-      if (i >= this.board.length) cutRectOutline(ctx, BOARD_X(i), BOARD_Y, CARD_W, CARD_H, PAL.feltLamp);
+      if (i >= this.board.length) cutRectOutline(ctx, BOARD_X(i), BOARD_Y, CARD_W, CARD_H, felts().lamp);
     }
     for (const s of this.boardSprites) s.draw(ctx);
 
     // Pot et mises en cours.
     const potTotal = this.pot + this.bets[0] + this.bets[1];
     if (potTotal > 0 && this.phase !== 'setup') {
-      drawTextScaled(ctx, 'POT ' + fmtChips(potTotal), 240, 76, PAL.gold, 1.3, { outline: PAL.feltDark });
+      drawTextScaled(ctx, 'POT ' + fmtChips(potTotal), 240, 76, PAL.gold, 1.3, { outline: felts().dark });
     }
     if (this.bets[1] > 0) {
       drawChipStack(ctx, 310, 34, this.bets[1]);
-      drawText(ctx, fmtChips(this.bets[1]), 310, 42, PAL.gold, { align: 'center', outline: PAL.feltDark });
+      drawText(ctx, fmtChips(this.bets[1]), 310, 42, PAL.gold, { align: 'center', outline: felts().dark });
     }
     if (this.bets[0] > 0) {
       drawChipStack(ctx, 310, 152, this.bets[0]);
-      drawText(ctx, fmtChips(this.bets[0]), 310, 160, PAL.gold, { align: 'center', outline: PAL.feltDark });
+      drawText(ctx, fmtChips(this.bets[0]), 310, 160, PAL.gold, { align: 'center', outline: felts().dark });
     }
 
     // Cartes du patron et du joueur.
@@ -654,16 +707,16 @@ class HoldemScene implements Scene {
 
     // Tapis restants.
     if (this.phase !== 'setup') {
-      drawText(ctx, 'PATRON', 80, 34, PAL.cream, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, 'TAPIS ' + fmtChips(this.stacks[1]), 80, 44, PAL.gold, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, 'VOUS', 80, 150, PAL.cream, { align: 'center', outline: PAL.feltDark });
-      drawText(ctx, 'TAPIS ' + fmtChips(this.stacks[0]), 80, 160, PAL.gold, { align: 'center', outline: PAL.feltDark });
+      drawText(ctx, 'PATRON', 80, 34, PAL.cream, { align: 'center', outline: felts().dark });
+      drawText(ctx, 'TAPIS ' + fmtChips(this.stacks[1]), 80, 44, PAL.gold, { align: 'center', outline: felts().dark });
+      drawText(ctx, 'VOUS', 80, 150, PAL.cream, { align: 'center', outline: felts().dark });
+      drawText(ctx, 'TAPIS ' + fmtChips(this.stacks[0]), 80, 160, PAL.gold, { align: 'center', outline: felts().dark });
       // Votre main faite, dès le flop.
       if (this.board.length >= 3 && this.myHole.length === 2) {
         const mine = bestOf([...this.myHole, ...this.board]);
-        drawText(ctx, CAT_NAMES[mine.cat], 240, PLAYER_Y + 54, PAL.feltLamp, { align: 'center' });
+        drawText(ctx, CAT_NAMES[mine.cat], 240, PLAYER_Y + 54, felts().lamp, { align: 'center' });
       }
-      drawText(ctx, STREET_NAMES[this.street], 130, 86, PAL.feltLamp, { align: 'center' });
+      drawText(ctx, STREET_NAMES[this.street], 130, 86, felts().lamp, { align: 'center' });
     }
 
     // Message central.
@@ -678,6 +731,49 @@ class HoldemScene implements Scene {
       drawText(ctx, 'CAVE ' + fmtChips(this.bb * STACK_BB), 314, 240, PAL.gray, { align: 'center' });
     }
     for (const b of this.buttons()) drawButton(ctx, b);
+    if (this.logOpen) this.drawLog(ctx);
+  }
+
+  /** Une carte miniature pour le journal. */
+  private microCard(ctx: CanvasRenderingContext2D, x: number, y: number, c: Card): void {
+    cutRect(ctx, x, y, 11, 15, PAL.cream);
+    const col = SUIT_COLORS[c.s];
+    drawText(ctx, rankLabel(c.r), x + 6, y + 1, col, { align: 'center' });
+    drawText(ctx, SUIT_CH[c.s], x + 6, y + 8, col, { align: 'center' });
+  }
+
+  /** Le journal : chaque main rejouée, cartes du patron comprises — ses bluffs n'ont qu'à bien se tenir. */
+  private drawLog(ctx: CanvasRenderingContext2D): void {
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
+    ctx.globalAlpha = 1;
+    panel(ctx, 40, 24, 400, 232, { title: 'JOURNAL DES MAINS', border: PAL.gold });
+    drawText(ctx, 'VOUS', 92, 36, PAL.gray, { align: 'center' });
+    drawText(ctx, 'PATRON', 148, 36, PAL.gray, { align: 'center' });
+    drawText(ctx, 'TABLEAU', 230, 36, PAL.gray, { align: 'center' });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(46, 44, 388, 182);
+    ctx.clip();
+    this.log.forEach((h, i) => {
+      const y = Math.round(48 + i * 24 - this.logScroll);
+      if (y < 24 || y > 230) return;
+      drawText(ctx, '#' + h.no, 52, y + 5, PAL.gray);
+      this.microCard(ctx, 74, y, h.my[0]);
+      this.microCard(ctx, 87, y, h.my[1]);
+      this.microCard(ctx, 130, y, h.his[0]);
+      this.microCard(ctx, 143, y, h.his[1]);
+      h.board.forEach((c, k) => this.microCard(ctx, 172 + k * 13, y, c));
+      if (h.board.length === 0) drawText(ctx, 'PRÉFLOP', 204, y + 5, PAL.night3, { align: 'center' });
+      drawText(ctx, h.label, 300, y + 5, h.net > 0 ? PAL.green : h.net < 0 ? PAL.grayLight : PAL.gray);
+      drawText(ctx, (h.net >= 0 ? '+' : '') + fmtChips(h.net), 428, y + 5, h.net > 0 ? PAL.green : h.net < 0 ? PAL.red : PAL.gray, {
+        align: 'right',
+      });
+    });
+    ctx.restore();
+    if (this.log.length * 24 > 180) drawText(ctx, 'MOLETTE POUR DÉFILER', 52, 246, PAL.night3);
+    drawButton(ctx, { x: 190, y: 232, w: 100, h: 17, label: 'RETOUR', accent: PAL.gold, onClick: () => {} });
   }
 
   /** Le patron : feutre, lunettes noires, cigare qui fume. */
@@ -710,7 +806,7 @@ class HoldemScene implements Scene {
     // Costume.
     ctx.fillStyle = PAL.night2;
     ctx.fillRect(x + 1, y + 22, 22, 6);
-    drawText(ctx, 'LE PATRON', x + 12, y + 32, PAL.feltLamp, { align: 'center' });
+    drawText(ctx, 'LE PATRON', x + 12, y + 32, felts().lamp, { align: 'center' });
 
     // Réflexion ou réplique.
     if (this.phase === 'ai') {

@@ -70,6 +70,65 @@ export function ensureMissions(): MissionSave[] {
   return profile.missions.list;
 }
 
+/** Les trois missions faites débloquent une QUATRIÈME, dorée : objectif ×2, prime ×4. */
+function maybeGolden(list: MissionSave[]): void {
+  if (list.length !== 3 || !list.every((m) => m.done)) return;
+  const d = defs(level());
+  const kinds = Object.keys(d) as MissionKind[];
+  const used = new Set(list.map((m) => m.kind));
+  const pool = kinds.filter((k) => !used.has(k));
+  const kind = pool[hashDate(profile.missions.date + 'g') % pool.length];
+  const def = d[kind];
+  list.push({
+    kind,
+    label: def.label,
+    short: '★ ' + def.short,
+    goal: def.goal * 2,
+    reward: def.reward * 4,
+    progress: 0,
+    done: false,
+    golden: true,
+  });
+  toast('MISSION DORÉE DÉBLOQUÉE !', def.label + ' (×2) · +' + fmtChips(def.reward * 4));
+  sfx.achievement();
+  save();
+}
+
+// ---------------------------------------------------------------------------
+// Quinté du jour : cinq numéros de roulette offerts, une prime au premier sorti.
+
+export function ensureTicket(): { date: string; numbers: number[]; won: boolean } {
+  const today = todayKey();
+  if (profile.ticket.date !== today) {
+    const h = hashDate(today + 'q');
+    const nums: number[] = [];
+    let x = h;
+    while (nums.length < 5) {
+      x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+      const n = x % 37;
+      if (!nums.includes(n)) nums.push(n);
+    }
+    profile.ticket = { date: today, numbers: nums, won: false };
+    save();
+  }
+  return profile.ticket;
+}
+
+export function ticketReward(): number {
+  return Math.min(2500, 250 * level());
+}
+
+/** Le numéro sort-il sur le ticket ? Paie une fois par jour. Renvoie la prime. */
+export function tryTicket(n: number): number {
+  const t = ensureTicket();
+  if (t.won || !t.numbers.includes(n)) return 0;
+  t.won = true;
+  const reward = ticketReward();
+  grant(reward);
+  save();
+  return reward;
+}
+
 /** Fait avancer les missions après chaque partie réglée. */
 export function missionEvent(game: GameId, wagered: number, returned: number): void {
   const list = ensureMissions();
@@ -109,9 +168,10 @@ export function missionEvent(game: GameId, wagered: number, returned: number): v
       m.progress = m.goal;
       m.done = true;
       grant(m.reward);
-      toast('MISSION ACCOMPLIE !', m.label + ' · +' + fmtChips(m.reward));
+      toast(m.golden ? 'MISSION DORÉE ACCOMPLIE !' : 'MISSION ACCOMPLIE !', m.label + ' · +' + fmtChips(m.reward));
       sfx.bonus();
     }
   }
+  maybeGolden(list);
   if (changed) save();
 }

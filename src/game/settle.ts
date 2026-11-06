@@ -7,6 +7,7 @@ import { sfx } from '../audio/sfx';
 import { toast } from '../render/toast';
 import { fx } from '../render/fx';
 import { hud, CHIP_TARGET } from '../render/hud';
+import { PAL } from '../palette';
 import { checkGlobals, unlock } from '../achievements';
 import { fmtChips } from '../util';
 import { rfloat } from '../rng';
@@ -49,6 +50,16 @@ export function settle(game: GameId, wagered: number, returned: number): void {
     toast(`NIVEAU ${info.newLevel} · ${levelTitle(info.newLevel)}`, `+${fmtChips(bonus)} JETONS · MISE MAX ${fmtChips(maxBetFor(info.newLevel))}`);
   }
   if (winStreak() >= 5) unlock('streak-5');
+  // La flamme paie : à partir de 3 victoires d'affilée, chaque gain net prend
+  // +5 % par cran (plafonné à +25 %). La maison honore les joueurs chauds.
+  const net = returned - wagered;
+  if (net > 0 && winStreak() >= 3) {
+    const pct = Math.min(25, 5 * (winStreak() - 2));
+    const bonus = Math.max(1, Math.round((net * pct) / 100));
+    grant(bonus);
+    fx.floatText(CHIP_TARGET.x - 30, 26, '+' + fmtChips(bonus) + ' SÉRIE ×' + winStreak(), PAL.orange);
+    sfx.coin(winStreak());
+  }
   checkGlobals(info.newLevel);
   missionEvent(game, wagered, returned);
 }

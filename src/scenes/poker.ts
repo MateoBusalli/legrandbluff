@@ -4,7 +4,7 @@
 import { SCREEN } from '../config';
 import { PAL } from '../palette';
 import { profile } from '../save';
-import { maxBet, spend, grant } from '../economy';
+import { maxBet, spend, grant, vipMult } from '../economy';
 import { newDeck, evalPoker, rankLabel, type Card, type PokerRank } from '../game/deck';
 import { settle, payoutFlight } from '../game/settle';
 import { unlock } from '../achievements';
@@ -92,7 +92,7 @@ class PokerScene implements Scene {
   }
 
   private allowedBets(): number[] {
-    return BETS.filter((b) => b <= maxBet());
+    return BETS.map((b) => b * vipMult()).filter((b) => b <= maxBet());
   }
 
   private fixBet(): void {

@@ -6,7 +6,7 @@
 import { SCREEN, DAILY_BASE, DAILY_STEP, DAILY_MAX, BAILOUT_AMOUNT, BAILOUT_THRESHOLD } from '../config';
 import { PAL } from '../palette';
 import { profile, save, todayKey, resetProfile, type GameId } from '../save';
-import { grant, level, levelProgress, levelTitle, xpForLevel } from '../economy';
+import { grant, level, levelProgress, levelTitle, xpForLevel, vipActive } from '../economy';
 import { settings, saveSettings } from '../settings';
 import { synth } from '../audio/synth';
 import { ensureMissions } from '../game/missions';
@@ -91,9 +91,10 @@ function dailyAmount(): number {
   return Math.min(DAILY_MAX, DAILY_BASE + (streak - 1) * DAILY_STEP);
 }
 
-/** Tapis de casino : motif de losanges, construit une fois. */
+/** Tapis de casino : motif de losanges, construit une fois par variante. */
 let carpet: HTMLCanvasElement | null = null;
-function buildCarpet(): HTMLCanvasElement {
+let carpetVip = false;
+function buildCarpet(vip: boolean): HTMLCanvasElement {
   const { canvas, ctx } = createOffscreen(SCREEN.width, 200);
   ctx.fillStyle = PAL.night1;
   ctx.fillRect(0, 0, SCREEN.width, 200);
@@ -102,10 +103,10 @@ function buildCarpet(): HTMLCanvasElement {
       const u = x + y;
       const v = x - y + 400;
       if (u % 28 < 2 && v % 28 < 2) {
-        ctx.fillStyle = PAL.redDark;
+        ctx.fillStyle = vip ? PAL.violetDark : PAL.redDark;
         ctx.fillRect(x, y, 2, 2);
       } else if (u % 14 < 1 && v % 14 < 1) {
-        ctx.fillStyle = PAL.night2;
+        ctx.fillStyle = vip ? PAL.vfelt : PAL.night2;
         ctx.fillRect(x, y, 2, 2);
       }
     }
@@ -335,6 +336,10 @@ class LobbyScene implements Scene {
       this.bailout();
       return;
     }
+    if (level() >= 8 && inRect(x, y, 192, 67, 96, 12)) {
+      this.toggleVip();
+      return;
+    }
     for (const c of CABINETS) {
       if (inRect(x, y, c.x, CAB_Y - 4, CAB_W, CAB_H + 8)) {
         sfx.click();
@@ -372,6 +377,14 @@ class LobbyScene implements Scene {
       this.openOverlay(arg);
       this.openT = 1;
     }
+    if (arg === 'vip') {
+      settings.vip = true;
+      saveSettings();
+    }
+    if (arg === 'novip') {
+      settings.vip = false;
+      saveSettings();
+    }
   }
 
   key(code: string): boolean {
@@ -405,7 +418,10 @@ class LobbyScene implements Scene {
   draw(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = PAL.night0;
     ctx.fillRect(0, 0, SCREEN.width, 82);
-    if (!carpet) carpet = buildCarpet();
+    if (!carpet || carpetVip !== vipActive()) {
+      carpet = buildCarpet(vipActive());
+      carpetVip = vipActive();
+    }
     ctx.drawImage(carpet, 0, 82);
     ctx.fillStyle = PAL.woodDark;
     ctx.fillRect(0, 80, SCREEN.width, 3);
@@ -454,8 +470,9 @@ class LobbyScene implements Scene {
       x += w + 4;
     }
     if (this.t > 1.3) {
-      const sub = out ? PAL.night3 : PAL.cyan;
-      drawText(ctx, '★ CASINO · PIXEL ★', 240, 60, sub, { align: 'center' });
+      const sub = out ? PAL.night3 : vipActive() ? PAL.gold : PAL.cyan;
+      drawText(ctx, vipActive() ? '★ SALLE VIP · MISES ×10 ★' : '★ CASINO · PIXEL ★', 240, 60, sub, { align: 'center' });
+      this.drawVipDoor(ctx);
     }
     if (!out && this.t > 1) {
       ctx.globalAlpha = 0.07;
@@ -464,25 +481,62 @@ class LobbyScene implements Scene {
     }
   }
 
+  /** La porte de la salle VIP : un privilège du niveau 8. */
+  private drawVipDoor(ctx: CanvasRenderingContext2D): void {
+    if (level() < 8) {
+      drawText(ctx, 'SALLE VIP · NIVEAU 8', 240, 71, PAL.night3, { align: 'center' });
+      return;
+    }
+    const hover = !this.open && inRect(pointer.x, pointer.y, 192, 67, 96, 12);
+    if (hover) requestHand();
+    const on = vipActive();
+    cutRect(ctx, 192, 67, 96, 12, on ? PAL.violetDark : PAL.night1);
+    cutRectOutline(ctx, 192, 67, 96, 12, on ? PAL.gold : hover ? PAL.violet : PAL.night3);
+    drawText(ctx, on ? '★ VIP ACTIVE ★' : 'ENTRER EN SALLE VIP', 240, 70, on ? PAL.gold : hover ? PAL.violet : PAL.grayLight, {
+      align: 'center',
+    });
+  }
+
+  private toggleVip(): void {
+    settings.vip = !settings.vip;
+    saveSettings();
+    sfx.achievement();
+    if (vipActive()) {
+      unlock('vip-entry');
+      toast('BIENVENUE EN SALLE VIP', 'MISES ×10 · TAPIS POURPRE');
+      fx.confettiBurst(240, 70, 30);
+    } else {
+      toast('RETOUR EN SALLE CLASSIQUE', '');
+    }
+  }
+
   private drawBoards(ctx: CanvasRenderingContext2D): void {
     const k = easeOutCubic(clamp((this.t - 0.15) / 0.4, 0, 1));
     if (k <= 0.01) return;
     const oy = Math.round(-(1 - k) * 40);
 
-    panel(ctx, 10, 18 + oy, 118, 56, { title: 'JACKPOT', border: PAL.goldDark });
-    const pulse = Math.floor(this.t * 3) % 2 === 0;
+    const overflow = profile.jackpot > 5000;
+    panel(ctx, 10, 18 + oy, 118, 56, {
+      title: 'JACKPOT',
+      border: overflow ? (Math.floor(this.t * 6) % 2 === 0 ? PAL.red : PAL.yellow) : PAL.goldDark,
+    });
+    const pulse = Math.floor(this.t * (overflow ? 8 : 3)) % 2 === 0;
     drawTextScaled(ctx, '¤ ' + fmtChips(this.jackpotRoll.value), 69, 42 + oy, pulse ? PAL.yellow : PAL.gold, 1.5, { outline: PAL.black });
-    drawText(ctx, 'À LA MACHINE À SOUS', 69, 60 + oy, PAL.gray, { align: 'center' });
+    drawText(ctx, overflow ? 'LA MACHINE DÉBORDE !' : 'À LA MACHINE À SOUS', 69, 60 + oy, overflow ? PAL.orange : PAL.gray, {
+      align: 'center',
+    });
 
-    panel(ctx, 352, 18 + oy, 118, 56, { title: 'MISSIONS DU JOUR', border: PAL.goldDark });
-    profile.missions.list.forEach((m, i) => {
-      const y = 28 + oy + i * 13;
+    const missions = profile.missions.list;
+    panel(ctx, 352, 18 + oy, 118, missions.length > 3 ? 62 : 56, { title: 'MISSIONS DU JOUR', border: PAL.goldDark });
+    missions.forEach((m, i) => {
+      const y = 27 + oy + i * (missions.length > 3 ? 11 : 13);
+      const name = m.golden ? m.short : m.done ? '★ ' + m.short : m.short;
       if (m.done) {
-        drawText(ctx, '★ ' + m.short, 360, y, PAL.yellow);
+        drawText(ctx, name, 360, y, PAL.yellow);
         drawText(ctx, 'FAIT', 462, y, PAL.green, { align: 'right' });
       } else {
-        drawText(ctx, m.short, 360, y, PAL.grayLight);
-        drawText(ctx, fmtChips(m.progress) + '/' + fmtChips(m.goal), 462, y, PAL.gray, { align: 'right' });
+        drawText(ctx, name, 360, y, m.golden ? PAL.gold : PAL.grayLight);
+        drawText(ctx, fmtChips(m.progress) + '/' + fmtChips(m.goal), 462, y, m.golden ? PAL.gold : PAL.gray, { align: 'right' });
       }
     });
   }
@@ -493,7 +547,9 @@ class LobbyScene implements Scene {
     const introY = Math.round((1 - intro) * 90);
     const hover = !this.open && intro >= 1 && inRect(pointer.x, pointer.y, c.x, CAB_Y - 4, CAB_W, CAB_H + 8);
     if (hover) requestHand();
-    const y = CAB_Y - (hover ? 3 : 0) + introY;
+    const jpOverflow = c.id === 'slots' && profile.jackpot > 5000;
+    const jitter = jpOverflow ? Math.round(Math.sin(this.t * 43) * 1.2) : 0;
+    const y = CAB_Y - (hover ? 3 : 0) + introY + (jpOverflow ? Math.round(Math.sin(this.t * 31)) : 0);
 
     ctx.fillStyle = PAL.black;
     ctx.fillRect(c.x + 6, CAB_Y + CAB_H + 2, CAB_W - 12, 2);
@@ -501,9 +557,10 @@ class LobbyScene implements Scene {
     ctx.fillRect(c.x + 8, y + CAB_H, 8, 4);
     ctx.fillRect(c.x + CAB_W - 16, y + CAB_H, 8, 4);
 
-    cutRect(ctx, c.x + 2, y + 3, CAB_W, CAB_H, PAL.black);
-    cutRect(ctx, c.x, y, CAB_W, CAB_H, PAL.night2);
-    cutRectOutline(ctx, c.x, y, CAB_W, CAB_H, hover ? PAL.gold : PAL.night3);
+    const cxx = c.x + jitter;
+    cutRect(ctx, cxx + 2, y + 3, CAB_W, CAB_H, PAL.black);
+    cutRect(ctx, cxx, y, CAB_W, CAB_H, PAL.night2);
+    cutRectOutline(ctx, cxx, y, CAB_W, CAB_H, jpOverflow && Math.floor(this.t * 6) % 2 === 0 ? PAL.yellow : hover ? PAL.gold : PAL.night3);
 
     ctx.fillStyle = PAL.night1;
     ctx.fillRect(c.x + 2, y + 2, CAB_W - 4, 12);

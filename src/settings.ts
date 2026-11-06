@@ -14,6 +14,8 @@ export interface Settings {
   juice: boolean;
   /** Pseudo du duel en ligne, retenu d'une fois sur l'autre. */
   pseudo: string;
+  /** Salle VIP (niveau 8+) : mises ×10, tapis pourpre. */
+  vip: boolean;
 }
 
 function load(): Settings {
@@ -29,12 +31,13 @@ function load(): Settings {
         fast: !!s.fast,
         juice: s.juice !== false,
         pseudo: typeof s.pseudo === 'string' ? s.pseudo : '',
+        vip: !!s.vip,
       };
     }
   } catch {
     // Sauvegarde illisible : on repart des valeurs par défaut.
   }
-  return { volume: 0.8, muted: false, music: true, shake: true, fast: false, juice: true, pseudo: '' };
+  return { volume: 0.8, muted: false, music: true, shake: true, fast: false, juice: true, pseudo: '', vip: false };
 }
 
 export const settings: Settings = load();

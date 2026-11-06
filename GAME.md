@@ -83,6 +83,20 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
 - **Missions du jour** : 3 objectifs tirés de la date (gagner N mains, miser N au total,
   gros gain…), mis à l'échelle du niveau, récompense en jetons. Progression alimentée par
   `settle()`, affichée sur le tableau mural de la salle et dans l'onglet STATS.
+  **Les trois faites débloquent une 4ᵉ mission DORÉE** : objectif ×2, prime ×4.
+- **Quinté du jour** : cinq numéros de roulette offerts chaque jour (tirés de la date),
+  affichés sur un ticket dans la scène roulette — le premier qui sort paie 250 × niveau
+  (plafond 2 500), une fois par jour.
+- **Bonus de série** : à partir de 3 victoires d'affilée, chaque gain net prend
+  +5 % par cran (plafonné +25 %) — la flamme ★ SÉRIE de la barre du haut paie vraiment.
+- **Salle VIP** (niveau 8, interrupteur sous l'enseigne) : mises, jetons et plafonds ×10,
+  tapis et feutrines pourpres (`theme.ts`), badge VIP en HUD, succès HAUTE SOCIÉTÉ.
+- **Jackpot qui déborde** (> 5 000) : la borne MACHINE tremble dans la salle, son
+  contour clignote, le tableau mural s'affole, l'afficheur et le chenillard s'emballent.
+- **Tiroir physique** à la machine : les pièces gagnées tombent et s'empilent vraiment
+  (par colonnes), persistent entre les tours, et se raflent d'un clic (vol vers le compteur).
+- **Journal des mains** au hold'em : les 24 dernières mains, cartes du patron TOUJOURS
+  révélées — même quand il s'est couché. Ses bluffs sont à nu (molette pour défiler).
 - **Jackpot progressif** : chaque tour de machine ajoute 10 % de la mise ; le 777 rafle
   `×100 + jackpot` puis le pot repart à 1 000. Affiché dans la salle et sur la machine.
 - Bonus quotidien : 200 + 100 par jour de série (plafond 1 000).

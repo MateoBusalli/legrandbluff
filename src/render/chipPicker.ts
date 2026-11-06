@@ -4,7 +4,7 @@
 import { CHIP_DENOMS } from '../config';
 import { PAL } from '../palette';
 import { profile } from '../save';
-import { maxBet } from '../economy';
+import { maxBet, vipMult } from '../economy';
 import { pointer } from '../input';
 import { sfx } from '../audio/sfx';
 import { drawChip, inRect, pixelCircle } from './ui';
@@ -27,10 +27,10 @@ export class ChipPicker {
     this.onTap = onTap;
   }
 
-  /** Valeurs proposées : bornées par la limite de table du niveau. */
+  /** Valeurs proposées : ×10 en salle VIP, bornées par la limite de table. */
   denoms(): number[] {
     const mb = maxBet();
-    return CHIP_DENOMS.filter((d) => d <= mb);
+    return CHIP_DENOMS.map((d) => d * vipMult()).filter((d) => d <= mb);
   }
 
   /** Position du jeton d'une valeur (point de départ des vols de jetons). */

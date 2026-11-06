@@ -5,13 +5,14 @@
 import { SCREEN } from '../config';
 import { PAL } from '../palette';
 import { profile, save } from '../save';
-import { maxBet, spend } from '../economy';
+import { maxBet, spend, vipMult } from '../economy';
 import { settle, payoutFlight } from '../game/settle';
 import { unlock } from '../achievements';
 import { weighted, pick, rint } from '../rng';
 import { sfx } from '../audio/sfx';
 import { fx } from '../render/fx';
 import { banner } from '../render/banner';
+import { hud, CHIP_TARGET } from '../render/hud';
 import { pointer } from '../input';
 import { drawText, drawTextScaled } from '../render/font';
 import { panel, drawButton, clickButtons, cutRect, cutRectOutline, pixelCircle, inRect, drawDock, type Button } from '../render/ui';
@@ -139,6 +140,8 @@ class SlotsScene implements Scene {
   private t = 0;
   private leverT = 99;
   private jackpotRoll = new Roller(profile.jackpot);
+  /** Pièces physiques du tiroir : elles tombent, s'empilent, et se raflent d'un clic. */
+  private tray: { x: number; y: number; vy: number; settled: boolean }[] = [];
 
   constructor() {
     for (let r = 0; r < 3; r++) {
@@ -172,7 +175,7 @@ class SlotsScene implements Scene {
   }
 
   private allowedBets(): number[] {
-    return BETS.filter((b) => b <= maxBet());
+    return BETS.map((b) => b * vipMult()).filter((b) => b <= maxBet());
   }
 
   private fixBet(): void {
@@ -283,6 +286,7 @@ class SlotsScene implements Scene {
     }
     this.winFlashT = 2.2;
     this.gain.set(returned);
+    this.dropTrayCoins(Math.min(22, 2 + mult));
     this.msg = '+' + fmtChips(returned);
     this.msgColor = mult >= 15 ? PAL.yellow : PAL.green;
     const ticks = Math.min(14, 3 + mult);
@@ -342,6 +346,10 @@ class SlotsScene implements Scene {
   }
 
   down(x: number, y: number): void {
+    if (this.phase !== 'spin' && inRect(x, y, 163, 172, 120, 26) && this.tray.some((c) => c.settled)) {
+      this.scoopTray();
+      return;
+    }
     // Le levier se tire aussi à la main.
     if (this.phase !== 'spin' && inRect(x, y, LEVER.x - 9, LEVER.y - LEVER.len - 6, 18, LEVER.len * 2 + 12)) {
       if (profile.chips >= this.bet) this.spin();
@@ -371,6 +379,7 @@ class SlotsScene implements Scene {
     this.sched.update(dt);
     this.gain.update(dt);
     this.jackpotRoll.update(dt);
+    this.updateTray(dt);
     this.winFlashT = Math.max(0, this.winFlashT - dt);
     if (this.phase !== 'spin') return;
     this.spinT += dt;
@@ -493,21 +502,21 @@ class SlotsScene implements Scene {
     ctx.fillRect(167, trayY + 3, 112, 8);
     ctx.fillStyle = PAL.night3;
     ctx.fillRect(167, trayY + 3, 112, 1);
-    const coins = [178, 196, 211, 229, 246, 262];
-    coins.forEach((cxx, i) => {
-      const yy = trayY + 16 + (i % 2) * 2;
+    // Les pièces gagnées s'y empilent pour de vrai — un clic les rafle.
+    for (const c of this.tray) {
+      const cx2 = Math.round(c.x);
+      const cy2 = Math.round(c.y);
       ctx.fillStyle = PAL.goldDark;
-      ctx.fillRect(cxx - 3, yy + 1, 7, 3);
+      ctx.fillRect(cx2 - 3, cy2 + 1, 7, 3);
       ctx.fillStyle = PAL.gold;
-      ctx.fillRect(cxx - 3, yy, 7, 3);
+      ctx.fillRect(cx2 - 3, cy2, 7, 3);
       ctx.fillStyle = PAL.yellow;
-      ctx.fillRect(cxx - 2, yy, 2, 1);
-    });
-    // Un reflet qui court sur les pièces.
-    const glint = coins[Math.floor(this.t * 1.4) % coins.length];
-    if (Math.floor(this.t * 2.8) % 2 === 0) {
-      ctx.fillStyle = PAL.white;
-      ctx.fillRect(glint, trayY + 15, 1, 1);
+      ctx.fillRect(cx2 - 2, cy2, 2, 1);
+    }
+    const scoopable = this.phase !== 'spin' && this.tray.some((c) => c.settled);
+    if (scoopable) {
+      if (inRect(pointer.x, pointer.y, 163, 172, 120, 26)) requestHand();
+      if (Math.floor(this.t * 2) % 2 === 0) drawText(ctx, 'RAFLER !', 223, 164, PAL.yellow, { align: 'center', outline: PAL.black });
     }
 
     drawDock(ctx);
@@ -554,6 +563,57 @@ class SlotsScene implements Scene {
     ctx.fillRect(LEVER.x - 1, endY - 2, 2, 1);
   }
 
+  private dropTrayCoins(n: number): void {
+    for (let i = 0; i < n; i++) {
+      this.tray.push({ x: 172 + Math.random() * 100, y: 150 + Math.random() * 10, vy: 30 + Math.random() * 50, settled: false });
+    }
+    // Le tiroir déborde : les plus vieilles pièces fusionnent avec le fond.
+    while (this.tray.length > 36) this.tray.shift();
+  }
+
+  /** Hauteur de pile par tranche de 10 px : les pièces s'empilent vraiment. */
+  private trayFloor(x: number): number {
+    const bucket = Math.floor((x - 167) / 10);
+    let count = 0;
+    for (const c of this.tray) {
+      if (c.settled && Math.floor((c.x - 167) / 10) === bucket) count++;
+    }
+    return 192 - Math.min(4, count) * 3;
+  }
+
+  private updateTray(dt: number): void {
+    for (const c of this.tray) {
+      if (c.settled) continue;
+      c.vy += 260 * dt;
+      c.y += c.vy * dt;
+      const floor = this.trayFloor(c.x);
+      if (c.y >= floor) {
+        c.y = floor;
+        c.settled = true;
+        sfx.coin(0);
+      }
+    }
+  }
+
+  /** Rafler le tiroir : pur plaisir, les jetons sont déjà crédités. */
+  private scoopTray(): void {
+    const settled = this.tray.filter((c) => c.settled);
+    if (settled.length === 0) return;
+    settled.slice(0, 14).forEach((c, i) => {
+      fx.chipFly(c.x, c.y, CHIP_TARGET.x, CHIP_TARGET.y, 1000, {
+        delay: i * 0.04,
+        dur: 0.45,
+        arc: 40,
+        onArrive: () => {
+          sfx.coin(i);
+          hud.bump();
+        },
+      });
+    });
+    this.tray = [];
+    sfx.chipTake();
+  }
+
   /** Fronton : soleil levant derrière le titre, afficheur de jackpot en verre rouge. */
   private drawHeader(ctx: CanvasRenderingContext2D): void {
     const cx = CAB.x + (CAB.w >> 1);
@@ -577,7 +637,17 @@ class SlotsScene implements Scene {
     drawTextScaled(ctx, 'LUCKY 7', cx + 1, CAB.y + 13, PAL.redDark, 2);
     drawTextScaled(ctx, 'LUCKY 7', cx, CAB.y + 12, PAL.gold, 2, { outline: PAL.black });
     this.jackpotRoll.set(profile.jackpot);
-    this.drawGlass(ctx, cx - 62, CAB.y + 24, 124, 13, 'JACKPOT', fmtChips(this.jackpotRoll.value), Math.floor(this.t * 3) % 2 === 0);
+    const jpHot = profile.jackpot > 5000;
+    this.drawGlass(
+      ctx,
+      cx - 62,
+      CAB.y + 24,
+      124,
+      13,
+      'JACKPOT',
+      fmtChips(this.jackpotRoll.value),
+      jpHot ? Math.floor(this.t * 8) % 2 === 0 : Math.floor(this.t * 3) % 2 === 0,
+    );
   }
 
   /** Afficheur « verre rouge » : un fantôme de digits éteints derrière les vrais. */
@@ -647,7 +717,7 @@ class SlotsScene implements Scene {
   }
 
   private drawMarquee(ctx: CanvasRenderingContext2D): void {
-    const fast = this.winFlashT > 0;
+    const fast = this.winFlashT > 0 || profile.jackpot > 5000;
     const step = fast ? Math.floor(this.t * 16) : Math.floor(this.t * 6);
     let i = 0;
     const bulb = (bx: number, by: number) => {

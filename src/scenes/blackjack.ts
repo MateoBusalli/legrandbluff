@@ -3,6 +3,7 @@
 
 import { SCREEN } from '../config';
 import { PAL } from '../palette';
+import { felts } from '../theme';
 import { profile } from '../save';
 import { maxBet, spend, grant } from '../economy';
 import { Shoe, bjValue, isBlackjack, type Card } from '../game/deck';
@@ -598,8 +599,8 @@ class BlackjackScene implements Scene {
         const v = bjValue(h.cards);
         this.drawValuePill(ctx, cx, PLAYER_Y + 42, (v.soft ? 'S' : '') + v.total, v.total > 21 ? PAL.red : PAL.cream);
         drawChipStack(ctx, cx - 56, PLAYER_Y + 26, h.bet);
-        drawText(ctx, fmtChips(h.bet), cx - 56, PLAYER_Y + 34, PAL.gold, { align: 'center', outline: PAL.feltDark });
-        if (activeHand && this.hands.length > 1) drawText(ctx, '▸ MAIN ' + (i + 1), cx, PLAYER_Y - 12, PAL.yellow, { align: 'center', outline: PAL.feltDark });
+        drawText(ctx, fmtChips(h.bet), cx - 56, PLAYER_Y + 34, PAL.gold, { align: 'center', outline: felts().dark });
+        if (activeHand && this.hands.length > 1) drawText(ctx, '▸ MAIN ' + (i + 1), cx, PLAYER_Y - 12, PAL.yellow, { align: 'center', outline: felts().dark });
         // Plaque de résultat.
         if (this.phase === 'end' && h.resultLabel) {
           const pop = easeOutBack(clamp((this.endT - i * 0.15) / 0.3, 0, 1));
@@ -628,12 +629,12 @@ class BlackjackScene implements Scene {
   // -------------------------------------------------------------- décor
 
   private drawTable(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = PAL.felt;
+    ctx.fillStyle = felts().felt;
     ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
     // Halo de lampe.
     ctx.globalAlpha = 0.45;
     for (let r = 150; r > 0; r -= 50) {
-      ctx.fillStyle = PAL.feltLight;
+      ctx.fillStyle = felts().light;
       ctx.globalAlpha = 0.14;
       for (let dy = -r; dy <= r; dy += 1) {
         const dx = Math.floor(Math.sqrt(r * r - dy * dy) * 1.5);
@@ -649,27 +650,27 @@ class BlackjackScene implements Scene {
     ctx.fillStyle = PAL.woodHi;
     ctx.fillRect(0, 13, SCREEN.width, 1);
     // Arc pointillé (ligne d'assurance stylisée) + texte stencil.
-    ctx.fillStyle = PAL.feltLamp;
+    ctx.fillStyle = felts().lamp;
     for (let x = 70; x <= 410; x += 8) {
       const y = Math.round(100 - ((x - 240) * (x - 240)) / 900);
       ctx.fillRect(x, y, 3, 2);
     }
-    drawText(ctx, 'LE BLACKJACK PAIE 3:2', 240, 70, PAL.feltLamp, { align: 'center' });
-    drawText(ctx, '♦ LE CROUPIER RESTE À 17 ♦', 240, 79, PAL.feltLamp, { align: 'center' });
+    drawText(ctx, 'LE BLACKJACK PAIE 3:2', 240, 70, felts().lamp, { align: 'center' });
+    drawText(ctx, '♦ LE CROUPIER RESTE À 17 ♦', 240, 79, felts().lamp, { align: 'center' });
   }
 
   private drawBetSpot(ctx: CanvasRenderingContext2D): void {
     // Cercle pointillé.
-    ctx.fillStyle = PAL.feltLamp;
+    ctx.fillStyle = felts().lamp;
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * Math.PI * 2;
       ctx.fillRect(Math.round(SPOT.x + Math.cos(a) * 19), Math.round(SPOT.y + Math.sin(a) * 19), 2, 2);
     }
     if (this.bet > 0) {
       drawChipStack(ctx, SPOT.x, SPOT.y + 5, this.bet, 8);
-      drawText(ctx, fmtChips(this.bet), SPOT.x, SPOT.y + 26, PAL.gold, { align: 'center', outline: PAL.feltDark });
+      drawText(ctx, fmtChips(this.bet), SPOT.x, SPOT.y + 26, PAL.gold, { align: 'center', outline: felts().dark });
     } else {
-      drawText(ctx, 'MISE', SPOT.x, SPOT.y - 2, PAL.feltLamp, { align: 'center' });
+      drawText(ctx, 'MISE', SPOT.x, SPOT.y - 2, felts().lamp, { align: 'center' });
     }
   }
 
@@ -691,7 +692,7 @@ class BlackjackScene implements Scene {
 
   private drawShoe(ctx: CanvasRenderingContext2D): void {
     for (let i = 2; i >= 0; i--) drawCard(ctx, SHOE_POS.x + i * 2, SHOE_POS.y - i * 2, null);
-    drawText(ctx, 'SABOT ' + this.shoe.remaining, SHOE_POS.x + 12, SHOE_POS.y + 42, PAL.feltLamp, { align: 'center' });
+    drawText(ctx, 'SABOT ' + this.shoe.remaining, SHOE_POS.x + 12, SHOE_POS.y + 42, felts().lamp, { align: 'center' });
   }
 }
 

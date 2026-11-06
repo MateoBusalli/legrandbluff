@@ -3,15 +3,18 @@
 
 import { SCREEN } from '../config';
 import { PAL } from '../palette';
+import { felts } from '../theme';
 import { profile } from '../save';
 import { maxBet, spend, grant } from '../economy';
 import { WHEEL_ORDER, numberColor, spotKey, spotLabel, payoutMult, spotWins, type BetSpot } from '../game/roulette';
 import { settle, payoutFlight } from '../game/settle';
+import { ensureTicket, tryTicket, ticketReward } from '../game/missions';
 import { unlock } from '../achievements';
 import { rint, rfloat } from '../rng';
 import { sfx } from '../audio/sfx';
 import { fx } from '../render/fx';
 import { banner } from '../render/banner';
+import { toast } from '../render/toast';
 import { pointer } from '../input';
 import { drawText, drawTextScaled } from '../render/font';
 import {
@@ -355,6 +358,14 @@ class RouletteScene implements Scene {
       sfx.lose();
     }
     settle('roulette', wagered, returned);
+    // Le quinté du jour : si le numéro figure sur le ticket, prime offerte.
+    const prize = tryTicket(this.result);
+    if (prize > 0) {
+      toast('QUINTÉ DU JOUR !', 'LE ' + this.result + ' EST SORTI · +' + fmtChips(prize));
+      sfx.bonus();
+      fx.confettiBurst(CX, CY, 30);
+      unlock('ticket-win');
+    }
     this.bets.clear();
     this.phase = 'bet';
     this.picker.fixSelection();
@@ -549,9 +560,9 @@ class RouletteScene implements Scene {
     ctx.fillStyle = PAL.night0;
     ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
     // Coin de tapis sous le plateau.
-    ctx.fillStyle = PAL.felt;
+    ctx.fillStyle = felts().felt;
     ctx.fillRect(150, 16, 330, 100);
-    ctx.fillStyle = PAL.feltDark;
+    ctx.fillStyle = felts().dark;
     ctx.fillRect(150, 114, 330, 2);
 
     this.hoverHit = this.phase === 'bet' ? spotAt(pointer.x, pointer.y) : null;
@@ -569,6 +580,7 @@ class RouletteScene implements Scene {
       const mult = payoutMult(this.hoverHit.spot);
       drawText(ctx, spotLabel(this.hoverHit.spot) + ' · PAIE ' + (mult - 1) + ':1', 315, 160, PAL.cyan, { align: 'center' });
     }
+    this.drawTicket(ctx);
 
     drawDock(ctx);
     if (this.phase === 'bet') {
@@ -690,6 +702,28 @@ class RouletteScene implements Scene {
     const color = col === 'red' ? PAL.red : col === 'green' ? PAL.green : PAL.grayLight;
     drawTextScaled(ctx, String(this.result), 68, 177, color, 2.4, { outline: PAL.black });
     drawText(ctx, col === 'red' ? 'ROUGE' : col === 'green' ? 'ZÉRO' : 'NOIR', 102, 174, color, { align: 'center' });
+  }
+
+  /** Le quinté du jour : cinq numéros offerts, une prime au premier qui sort. */
+  private drawTicket(ctx: CanvasRenderingContext2D): void {
+    const t = ensureTicket();
+    panel(ctx, 316, 170, 152, 42, { title: 'QUINTÉ DU JOUR', border: t.won ? PAL.gold : PAL.night3 });
+    t.numbers.forEach((n, i) => {
+      const x = 324 + i * 29;
+      const col = numberColor(n);
+      ctx.fillStyle = col === 'green' ? PAL.greenDark : col === 'red' ? PAL.redDark : PAL.night2;
+      ctx.fillRect(x, 180, 24, 14);
+      cutRectOutline(ctx, x, 180, 24, 14, n === this.result && t.won ? PAL.yellow : PAL.night3);
+      drawText(ctx, String(n), x + 12, 184, t.won && n === this.result ? PAL.yellow : PAL.cream, { align: 'center' });
+    });
+    drawText(
+      ctx,
+      t.won ? '★ GAGNÉ AUJOURD\'HUI !' : "L'UN SORT → +" + fmtChips(ticketReward()),
+      392,
+      200,
+      t.won ? PAL.yellow : PAL.gray,
+      { align: 'center' },
+    );
   }
 
   private drawHistory(ctx: CanvasRenderingContext2D): void {
