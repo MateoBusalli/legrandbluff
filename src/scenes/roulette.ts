@@ -28,7 +28,7 @@ import {
 } from '../render/ui';
 import { requestHand } from '../render/cursor';
 import { ChipPicker } from '../render/chipPicker';
-import { Scheduler, fmtChips, lerp, easeOutCubic } from '../util';
+import { Scheduler, fmtChips } from '../util';
 import type { Scene } from './scene';
 
 const CX = 80;
@@ -96,15 +96,15 @@ class RouletteScene implements Scene {
   private ballA = 2;
   private ballV = 0;
   private ballR = 53;
-  private mode: 'idle' | 'launch' | 'descent' | 'hops' | 'settled' = 'idle';
-  private hopSteps: number[] = [];
-  private hopFrom = 0;
-  private hopTo = 0;
-  private hopT = 0;
-  private hopDir = 1;
-  private entryIdx = 0;
+  private mode: 'idle' | 'launch' | 'descent' | 'rattle' | 'settled' = 'idle';
+  /** Crépitement : position et vitesse RELATIVES à la roue, en cases (continues). */
+  private relPos = 0;
+  private relV = 0;
+  private relA = 0;
+  private targetRel = 0;
   private finalRel = 0;
   private deflected = false;
+  private lastRimTick = 0;
   private pocketFlashT = 0;
   private hasResult = false;
   private result = 0;
@@ -218,7 +218,7 @@ class RouletteScene implements Scene {
     banner('RIEN NE VA PLUS', { color: PAL.orange, dur: 1.1 });
     this.result = rint(0, 36);
     this.wheelV = 2.3;
-    this.ballV = -(8.2 + rfloat(0, 1.6));
+    this.ballV = -(7.5 + rfloat(0, 1.2));
     this.ballR = 53;
     this.mode = 'launch';
     this.deflected = false;
@@ -362,93 +362,97 @@ class RouletteScene implements Scene {
 
     if (this.phase === 'spin') {
       if (this.mode === 'launch') {
-        // La bille file sur la piste, le frottement la ralentit.
+        // La bille file sur la piste. Physique pure : aucune visée ici.
         this.ballA += this.ballV * dt;
-        this.ballV *= 1 - 0.32 * dt;
-        if (Math.abs(this.ballV) < 3.3) {
-          this.mode = 'descent';
-          this.hopDir = Math.sign(this.ballV - this.wheelV) || 1;
-          const plans = [
-            [2, 1],
-            [3, 1],
-            [2, 1, 1],
-            [1, 1],
-          ];
-          this.hopSteps = [...plans[rint(0, plans.length - 1)]];
-          const total = this.hopSteps.reduce((a, b) => a + b, 0) * this.hopDir;
-          const resIdx = WHEEL_ORDER.indexOf(this.result);
-          this.entryIdx = (((resIdx - total) % 37) + 37) % 37;
+        this.ballV *= 1 - 0.38 * dt;
+        // Elle frôle les déflecteurs en passant : petit tic régulier qui ralentit.
+        const rim = Math.floor((this.ballA - Math.PI / 8) / (Math.PI / 4));
+        if (rim !== this.lastRimTick) {
+          this.lastRimTick = rim;
+          sfx.rouletteTick(0.25);
         }
+        if (Math.abs(this.ballV) < 3.6) this.mode = 'descent';
       } else if (this.mode === 'descent') {
-        // La rampe : la bille perd de la hauteur, pilotée vers sa case d'entrée.
-        this.ballR -= 9.5 * dt;
-        this.ballV *= 1 - 0.2 * dt;
+        // La rampe : elle perd de la hauteur en spirale, toujours sans visée.
+        this.ballR -= 11 * dt;
+        this.ballV *= 1 - 0.15 * dt;
         this.ballA += this.ballV * dt;
-        const target = this.wheelA + this.entryIdx * STEP;
-        const diff = Math.atan2(Math.sin(target - this.ballA), Math.cos(target - this.ballA));
-        this.ballA += diff * Math.min(1, dt * 5);
-        // Un déflecteur doré peut la cueillir au passage.
+        // Un déflecteur doré peut la cueillir au passage (purement physique).
         if (!this.deflected && this.ballR <= 51) {
           this.deflected = true;
           const k = Math.round((this.ballA - Math.PI / 8) / (Math.PI / 4));
           const da = k * (Math.PI / 4) + Math.PI / 8 - this.ballA;
           if (Math.abs(da) < 0.16) {
-            this.ballV *= 0.5;
-            this.ballR += 2.5;
+            this.ballV *= 0.55;
+            this.ballR += 2;
             sfx.rouletteTick(1);
             fx.sparkBurst(CX + Math.cos(this.ballA) * this.ballR, CY + Math.sin(this.ballA) * this.ballR, PAL.ghost, 4);
           }
         }
         if (this.ballR <= 46) {
-          this.mode = 'hops';
-          // Zéro téléportation : le premier rebond part de la position RÉELLE de
-          // la bille et atterrit dans la case d'entrée prévue (au tour de roue près).
-          const relNow = (this.ballA - this.wheelA) / STEP;
-          const k = Math.round((relNow - this.entryIdx) / 37);
-          this.hopFrom = relNow;
-          this.hopTo = this.entryIdx + 37 * k;
-          this.hopT = 0;
-          sfx.rouletteTick(1);
+          // Entrée du CRÉPITEMENT : la bille garde son erre relative à la roue et
+          // décélère d'un mouvement uniformément retardé calculé pour s'arrêter
+          // EXACTEMENT sur le numéro tiré. Continu par construction : aucun saut.
+          this.ballR = 46;
+          this.mode = 'rattle';
+          this.relPos = (this.ballA - this.wheelA) / STEP;
+          this.relV = (this.ballV - this.wheelV) / STEP; // cases par seconde (négatif)
+          if (Math.abs(this.relV) < 8) this.relV = -8 * (Math.sign(this.relV) || -1);
+          const dir = Math.sign(this.relV);
+          const resIdx = WHEEL_ORDER.indexOf(this.result);
+          // Première occurrence du numéro dans le sens du mouvement (au moins 3 cases),
+          // ou un tour de plus : on garde celle qui donne ~1,1 s de crépitement.
+          let d0 = ((((resIdx - this.relPos) * dir) % 37) + 37) % 37; // distance positive dans le sens du mouvement
+          if (d0 < 3) d0 += 37;
+          const v0 = Math.abs(this.relV);
+          const pickT = (dist: number) => {
+            const vFit = (2 * dist) / 1.1;
+            const v = Math.max(v0 * 0.7, Math.min(v0 * 1.4, vFit));
+            return { dist, v, T: (2 * dist) / v };
+          };
+          const a1 = pickT(d0);
+          const a2 = pickT(d0 + 37);
+          const best = Math.abs(a1.T - 1.1) <= Math.abs(a2.T - 1.1) ? a1 : a2;
+          // L'impact sur l'anneau ajuste un peu l'erre : crédible, et la durée reste bornée.
+          this.relV = dir * best.v;
+          this.targetRel = this.relPos + dir * best.dist;
+          this.relA = (best.v * best.v) / (2 * best.dist);
+          this.lastTickIdx = Math.floor(this.relPos);
         }
-      } else if (this.mode === 'hops') {
-        // Rebonds de case en case, de moins en moins loin.
-        this.hopT += dt / 0.16;
-        const k = Math.min(1, this.hopT);
-        const rel = lerp(this.hopFrom, this.hopTo, easeOutCubic(k));
-        this.ballA = this.wheelA + rel * STEP;
-        this.ballR = 41 + Math.sin(Math.PI * k) * 5;
-        if (this.hopT >= 1) {
-          if (this.hopSteps.length > 0) {
-            sfx.rouletteTick(0.9);
-            fx.shake(0.4);
-            this.hopFrom = this.hopTo;
-            this.hopTo += this.hopSteps[0] * this.hopDir;
-            this.hopSteps.shift();
-            this.hopT = 0;
-          } else {
-            this.mode = 'settled';
-            this.finalRel = this.hopTo;
-            this.pocketFlashT = 1.6;
-            sfx.ballSettle();
-            fx.shake(1.2);
-            fx.sparkBurst(CX + Math.cos(this.ballA) * this.ballR, CY + Math.sin(this.ballA) * this.ballR, PAL.white, 6);
-            this.sched.after(0.7, () => this.resolve());
+      } else if (this.mode === 'rattle') {
+        // Mouvement uniformément retardé, rebond à chaque case traversée.
+        const dir = Math.sign(this.relV);
+        this.relV -= dir * this.relA * dt;
+        this.relPos += this.relV * dt;
+        const arrived = dir > 0 ? this.relPos >= this.targetRel : this.relPos <= this.targetRel;
+        if (arrived || Math.sign(this.relV) !== dir || Math.abs(this.relV) < 0.4) {
+          this.relPos = this.targetRel;
+          this.mode = 'settled';
+          this.finalRel = this.targetRel;
+          this.ballA = this.wheelA + this.relPos * STEP;
+          this.ballR = 41;
+          this.pocketFlashT = 1.6;
+          sfx.ballSettle();
+          fx.shake(1.2);
+          fx.sparkBurst(CX + Math.cos(this.ballA) * this.ballR, CY + Math.sin(this.ballA) * this.ballR, PAL.white, 6);
+          this.sched.after(0.7, () => this.resolve());
+        } else {
+          this.ballA = this.wheelA + this.relPos * STEP;
+          // Le rebond suit les cases : amplitude qui meurt avec la vitesse.
+          const amp = Math.min(4.5, Math.abs(this.relV) * 0.3);
+          this.ballR = 41 + amp * Math.abs(Math.sin(Math.PI * this.relPos));
+          const idxNow = Math.floor(this.relPos);
+          if (idxNow !== this.lastTickIdx && this.tickCooldown <= 0) {
+            this.lastTickIdx = idxNow;
+            this.tickCooldown = 0.02;
+            sfx.rouletteTick(Math.min(1, Math.abs(this.relV) / 16));
+            if (Math.abs(this.relV) > 10) fx.shake(0.3);
           }
         }
       }
       // Traînée de bille quand elle va vite.
       if ((this.mode === 'launch' || this.mode === 'descent') && Math.abs(this.ballV) > 2.2) {
         this.trail.push({ x: CX + Math.cos(this.ballA) * this.ballR, y: CY + Math.sin(this.ballA) * this.ballR, t: 0 });
-      }
-      // Cliquetis au passage des cases.
-      if (this.mode === 'launch' || this.mode === 'descent') {
-        const rel = this.ballA - this.wheelA;
-        const idxNow = Math.floor(rel / STEP);
-        if (idxNow !== this.lastTickIdx && this.tickCooldown <= 0) {
-          this.lastTickIdx = idxNow;
-          this.tickCooldown = 0.03;
-          sfx.rouletteTick(Math.min(1, Math.abs(this.ballV - this.wheelV) / 8));
-        }
       }
     }
     if (this.mode === 'settled') {
@@ -585,13 +589,16 @@ class RouletteScene implements Scene {
       ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
     }
     ctx.globalAlpha = 1;
-    const lift = this.mode === 'hops' ? Math.max(0, this.ballR - 41) : 0;
-    const bx = Math.round(CX + Math.cos(this.ballA) * (this.mode === 'hops' ? 41 : this.ballR));
-    const by = Math.round(CY + Math.sin(this.ballA) * (this.mode === 'hops' ? 41 : this.ballR));
+    const lift = this.mode === 'rattle' ? Math.max(0, this.ballR - 41) : 0;
+    const bx = Math.round(CX + Math.cos(this.ballA) * (this.mode === 'rattle' ? 41 : this.ballR));
+    const by = Math.round(CY + Math.sin(this.ballA) * (this.mode === 'rattle' ? 41 : this.ballR));
+    // Ombre au sol, puis la bille avec son liseré : lisible même sur la case qui clignote.
     ctx.fillStyle = PAL.black;
     ctx.fillRect(bx - 1, by, 3, 3);
+    const byv = by - 1 - Math.round(lift);
+    ctx.fillRect(bx - 2, byv - 1, 5, 5);
     ctx.fillStyle = PAL.white;
-    ctx.fillRect(bx - 1, by - 1 - Math.round(lift), 3, 3);
+    ctx.fillRect(bx - 1, byv, 3, 3);
   }
 
   private drawResultPanel(ctx: CanvasRenderingContext2D): void {

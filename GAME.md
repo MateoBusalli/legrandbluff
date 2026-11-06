@@ -64,6 +64,10 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
   la maison prend sa part. L'affichage est fidèle au tirage ; les pertes injectent
   25 % de presque-jackpots (7-7-X). L'XP de la machine compte à moitié.
 - **Suspense** : si deux gros symboles s'alignent, le 3ᵉ rouleau ralentit (+1,6 s).
+- **Façade v2** : fronton à rayons, afficheurs « verre rouge » à digits fantômes
+  (jackpot + gains), bezel doré vissé, reflet de vitre, ligne de paiement marquée,
+  fente du tiroir + pièces qui brillent, ampoules d'angle, voisine HORS SERVICE en
+  silhouette, halo au sol.
 
 ## 3. Économie et méta (`economy.ts`, `save.ts`, `game/settle.ts`, `game/missions.ts`)
 
@@ -86,10 +90,13 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
   mode rapide (jeu ×1,6), **animations abusées** (façon CloverPit : gel d'image,
   coup de zoom, ondes de choc — `fx.hitstop/punch/shockwave/bigWin`), effacement
   de la sauvegarde avec confirmation OUI/NON.
-- **Roulette, animation v2** : la bille court sur la piste, descend la rampe en étant
-  pilotée discrètement vers sa case d'entrée, peut taper un des 8 déflecteurs dorés
-  (fixes), puis **rebondit de case en case** (2 à 4 sauts planifiés à rebours depuis le
-  résultat) avant de se loger — case gagnante qui clignote, traînée, cliquetis au tempo.
+- **Roulette, animation v3 (après audit)** : plus AUCUN pilotage. Montée et descente
+  100 % physiques (tics de déflecteurs qui ralentissent, déflecteur qui peut la cueillir),
+  puis **crépitement** : à l'entrée de l'anneau, la bille garde son erre relative à la
+  roue et suit un mouvement uniformément retardé `a = v²/2D` dont la distance D est
+  choisie parmi les occurrences du numéro tiré (durée ~0,6–2 s) — elle s'arrête donc
+  EXACTEMENT sur le résultat, continuité garantie par construction. Rebond par case,
+  tics au passage, case gagnante qui clignote, bille à liseré noir.
 - Sauvegarde : `localStorage` clé `tripot-save-v1` (profil) et `tripot-settings-v1` (réglages).
 
 ### Équité des tirages (réponse à « c'est hardcodé ? »)

@@ -103,9 +103,9 @@ function lineMult(line: Sym[]): number {
 const BETS = [5, 10, 25, 50, 100, 250, 500, 1000];
 const CAB = { x: 118, y: 24, w: 210, h: 188 };
 const WIN_XS = [155, 203, 251];
-const WIN_Y = 56;
+const WIN_Y = 70;
 const WIN_W = 40;
-const WIN_H = 66;
+const WIN_H = 62;
 const SYM_STEP = 22;
 const LEN = STRIP.length;
 const LEVER = { x: CAB.x + CAB.w + 10, y: 104, len: 26 };
@@ -405,55 +405,97 @@ class SlotsScene implements Scene {
   }
 
   draw(ctx: CanvasRenderingContext2D): void {
+    // La salle : mur dégradé, sol, halo au pied de la machine.
     ctx.fillStyle = PAL.night0;
     ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(0, 0, SCREEN.width, 60);
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(0, 60, SCREEN.width, 50);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = PAL.night1;
+    ctx.fillRect(0, 206, SCREEN.width, 64);
+    ctx.fillStyle = PAL.night3;
+    ctx.fillRect(0, 206, SCREEN.width, 1);
+    ctx.globalAlpha = 0.06;
+    for (let r = 120; r > 40; r -= 26) pixelCircle(ctx, CAB.x + (CAB.w >> 1), 212, r, PAL.gold);
+    ctx.globalAlpha = 1;
+
+    // La voisine, éteinte, en silhouette.
+    cutRect(ctx, 16, 58, 86, 150, PAL.night1);
+    cutRectOutline(ctx, 16, 58, 86, 150, PAL.night2);
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(26, 78, 66, 44);
+    drawText(ctx, 'HORS SERVICE', 59, 140, PAL.night3, { align: 'center' });
 
     // Carcasse de la machine.
-    cutRect(ctx, CAB.x + 2, CAB.y + 3, CAB.w, CAB.h, PAL.black);
+    cutRect(ctx, CAB.x + 3, CAB.y + 4, CAB.w, CAB.h, PAL.black);
     cutRect(ctx, CAB.x, CAB.y, CAB.w, CAB.h, PAL.night2);
+    ctx.fillStyle = PAL.night3;
+    ctx.fillRect(CAB.x + 2, CAB.y + 1, CAB.w - 4, 1);
     cutRectOutline(ctx, CAB.x, CAB.y, CAB.w, CAB.h, PAL.goldDark);
+    this.drawHeader(ctx);
     this.drawMarquee(ctx);
-    drawTextScaled(ctx, 'LUCKY 7', CAB.x + CAB.w / 2, CAB.y + 11, PAL.gold, 2, { outline: PAL.black });
-    this.jackpotRoll.set(profile.jackpot);
-    const jpPulse = Math.floor(this.t * 3) % 2 === 0;
-    drawText(ctx, 'JACKPOT ¤ ' + fmtChips(this.jackpotRoll.value), CAB.x + CAB.w / 2, CAB.y + 23, jpPulse ? PAL.yellow : PAL.gold, {
-      align: 'center',
-      outline: PAL.black,
-    });
-
     this.drawLever(ctx);
 
-    // Fenêtres des rouleaux.
-    this.reels.forEach((reel, r) => this.drawReel(ctx, reel, r));
+    // Bezel chromé autour des trois rouleaux, vissé aux quatre coins.
+    const bzX = WIN_XS[0] - 8;
+    const bzW = WIN_XS[2] + WIN_W + 8 - bzX;
+    cutRect(ctx, bzX, WIN_Y - 7, bzW, WIN_H + 14, PAL.goldDark);
+    cutRect(ctx, bzX + 2, WIN_Y - 5, bzW - 4, WIN_H + 10, PAL.night1);
+    [
+      [bzX + 3, WIN_Y - 4],
+      [bzX + bzW - 5, WIN_Y - 4],
+      [bzX + 3, WIN_Y + WIN_H + 2],
+      [bzX + bzW - 5, WIN_Y + WIN_H + 2],
+    ].forEach(([sx, sy]) => {
+      ctx.fillStyle = PAL.grayLight;
+      ctx.fillRect(sx, sy, 2, 2);
+      ctx.fillStyle = PAL.gray;
+      ctx.fillRect(sx + 1, sy + 1, 1, 1);
+    });
 
-    // Flèches de la ligne de paiement.
-    const lineY = WIN_Y + WIN_H / 2;
+    // Ligne de paiement, toujours marquée, flamboyante sur un gain.
+    const lineY = Math.round(WIN_Y + WIN_H / 2);
     const flash = this.winFlashT > 0 && Math.floor(this.winFlashT * 8) % 2 === 0;
-    drawText(ctx, '→', WIN_XS[0] - 13, lineY - 2, flash ? PAL.yellow : PAL.goldDark);
-    drawText(ctx, '←', WIN_XS[2] + WIN_W + 7, lineY - 2, flash ? PAL.yellow : PAL.goldDark);
+    ctx.globalAlpha = flash ? 0.9 : 0.3;
+    ctx.fillStyle = flash ? PAL.yellow : PAL.goldDark;
+    ctx.fillRect(bzX - 2, lineY, bzW + 4, 1);
+    ctx.globalAlpha = 1;
+    drawText(ctx, '→', WIN_XS[0] - 15, lineY - 2, flash ? PAL.yellow : PAL.goldDark);
+    drawText(ctx, '←', WIN_XS[2] + WIN_W + 9, lineY - 2, flash ? PAL.yellow : PAL.goldDark);
+
+    // Fenêtres des rouleaux + reflet de vitre en travers.
+    this.reels.forEach((reel, r) => this.drawReel(ctx, reel, r));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bzX + 2, WIN_Y - 5, bzW - 4, WIN_H + 10);
+    ctx.clip();
+    ctx.globalAlpha = 0.07;
+    ctx.fillStyle = PAL.white;
+    for (let d = 0; d < 10; d++) ctx.fillRect(bzX + 18 + d * 7, WIN_Y - 6 + d * 8, 14, 8);
+    ctx.globalAlpha = 1;
+    ctx.restore();
 
     // Message.
     if (this.msg) {
-      drawTextScaled(ctx, this.msg, CAB.x + CAB.w / 2, 136, this.msgColor, 1.2, { outline: PAL.black });
+      drawTextScaled(ctx, this.msg, CAB.x + CAB.w / 2, 144, this.msgColor, 1.2, { outline: PAL.black });
     }
 
-    // Tiroir des gains.
-    cutRect(ctx, 155, 146, 136, 18, PAL.night0);
-    cutRectOutline(ctx, 155, 146, 136, 18, PAL.goldDark);
-    drawText(ctx, 'GAIN', 161, 152, PAL.gray);
-    drawText(ctx, fmtChips(this.gain.value), 285, 152, this.gain.rolling || this.winFlashT > 0 ? PAL.yellow : PAL.grayLight, {
-      align: 'right',
-    });
+    // Afficheur de gains, verre rouge.
+    this.drawGlass(ctx, 155, 152, 136, 16, 'GAIN', fmtChips(this.gain.value), this.gain.rolling || this.winFlashT > 0);
 
-    // Bac à pièces, avec quelques pièces qui traînent.
-    const trayY = 176;
-    cutRect(ctx, 165, trayY, 116, 22, PAL.night0);
-    cutRectOutline(ctx, 165, trayY, 116, 22, PAL.goldDark);
+    // Bac à pièces : fente sombre, rebord doré, pièces qui brillent.
+    const trayY = 172;
+    cutRect(ctx, 163, trayY, 120, 26, PAL.woodDark);
+    cutRectOutline(ctx, 163, trayY, 120, 26, PAL.goldDark);
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(167, trayY + 3, 112, 8);
     ctx.fillStyle = PAL.night3;
-    ctx.fillRect(167, trayY + 1, 112, 3);
+    ctx.fillRect(167, trayY + 3, 112, 1);
     const coins = [178, 196, 211, 229, 246, 262];
     coins.forEach((cxx, i) => {
-      const yy = trayY + 14 + (i % 2) * 2;
+      const yy = trayY + 16 + (i % 2) * 2;
       ctx.fillStyle = PAL.goldDark;
       ctx.fillRect(cxx - 3, yy + 1, 7, 3);
       ctx.fillStyle = PAL.gold;
@@ -461,6 +503,12 @@ class SlotsScene implements Scene {
       ctx.fillStyle = PAL.yellow;
       ctx.fillRect(cxx - 2, yy, 2, 1);
     });
+    // Un reflet qui court sur les pièces.
+    const glint = coins[Math.floor(this.t * 1.4) % coins.length];
+    if (Math.floor(this.t * 2.8) % 2 === 0) {
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(glint, trayY + 15, 1, 1);
+    }
 
     drawDock(ctx);
     drawText(ctx, 'MISE', 97, 223, PAL.gray, { align: 'center' });
@@ -504,6 +552,57 @@ class SlotsScene implements Scene {
     pixelCircle(ctx, LEVER.x + 1, endY, 5, hover ? PAL.orange : PAL.red);
     ctx.fillStyle = PAL.white;
     ctx.fillRect(LEVER.x - 1, endY - 2, 2, 1);
+  }
+
+  /** Fronton : soleil levant derrière le titre, afficheur de jackpot en verre rouge. */
+  private drawHeader(ctx: CanvasRenderingContext2D): void {
+    const cx = CAB.x + (CAB.w >> 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(CAB.x + 6, CAB.y + 4, CAB.w - 12, 20);
+    ctx.clip();
+    ctx.globalAlpha = 0.15;
+    ctx.fillStyle = PAL.gold;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI + ((i + 0.5) / 9) * Math.PI + Math.sin(this.t * 0.7 + i) * 0.03;
+      ctx.beginPath();
+      ctx.moveTo(cx, CAB.y + 24);
+      ctx.lineTo(cx + Math.cos(a) * 160, CAB.y + 24 + Math.sin(a) * 160);
+      ctx.lineTo(cx + Math.cos(a + 0.14) * 160, CAB.y + 24 + Math.sin(a + 0.14) * 160);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    drawTextScaled(ctx, 'LUCKY 7', cx + 1, CAB.y + 13, PAL.redDark, 2);
+    drawTextScaled(ctx, 'LUCKY 7', cx, CAB.y + 12, PAL.gold, 2, { outline: PAL.black });
+    this.jackpotRoll.set(profile.jackpot);
+    this.drawGlass(ctx, cx - 62, CAB.y + 24, 124, 13, 'JACKPOT', fmtChips(this.jackpotRoll.value), Math.floor(this.t * 3) % 2 === 0);
+  }
+
+  /** Afficheur « verre rouge » : un fantôme de digits éteints derrière les vrais. */
+  private drawGlass(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    value: string,
+    hot: boolean,
+  ): void {
+    cutRect(ctx, x, y, w, h, PAL.night0);
+    cutRectOutline(ctx, x, y, w, h, PAL.goldDark);
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = PAL.redDark;
+    ctx.fillRect(x + 1, y + h - 3, w - 2, 2);
+    ctx.globalAlpha = 1;
+    const ty = y + ((h - 5) >> 1);
+    drawText(ctx, label, x + 5, ty, PAL.goldDark);
+    ctx.globalAlpha = 0.18;
+    drawText(ctx, '8888888', x + w - 5, ty, PAL.redDark, { align: 'right' });
+    ctx.globalAlpha = 1;
+    drawText(ctx, value, x + w - 5, ty, hot ? PAL.yellow : PAL.red, { align: 'right' });
   }
 
   private drawReel(ctx: CanvasRenderingContext2D, reel: ReelState, r: number): void {
@@ -561,6 +660,18 @@ class SlotsScene implements Scene {
     for (let y = CAB.y + 15; y < CAB.y + CAB.h; y += 12) bulb(CAB.x + CAB.w - 3, y);
     for (let x = CAB.x + CAB.w - 6; x > CAB.x; x -= 12) bulb(x, CAB.y + CAB.h - 3);
     for (let y = CAB.y + CAB.h - 15; y > CAB.y; y -= 12) bulb(CAB.x + 3, y);
+    // Quatre grosses ampoules d'angle, toujours chaudes.
+    const warm = Math.floor(this.t * 4) % 2 === 0;
+    for (const [bx, by] of [
+      [CAB.x + 3, CAB.y + 3],
+      [CAB.x + CAB.w - 3, CAB.y + 3],
+      [CAB.x + 3, CAB.y + CAB.h - 3],
+      [CAB.x + CAB.w - 3, CAB.y + CAB.h - 3],
+    ]) {
+      pixelCircle(ctx, bx, by, 3, warm ? PAL.yellow : PAL.gold);
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(bx - 1, by - 1, 1, 1);
+    }
   }
 
   private drawPaytable(ctx: CanvasRenderingContext2D): void {
