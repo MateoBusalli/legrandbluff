@@ -407,6 +407,10 @@ class RaceScene implements Scene {
   // -------------------------------------------------------------- dessin
 
   draw(ctx: CanvasRenderingContext2D): void {
+    // Fond complet d'abord : la bande des messages (sous la piste) doit se
+    // repeindre à chaque image, sinon textes et particules y laissent des traces.
+    ctx.fillStyle = PAL.night0;
+    ctx.fillRect(0, 0, SCREEN.width, SCREEN.height);
     // Tribunes : une foule de points colorés sous un ciel de nuit.
     ctx.fillStyle = PAL.night1;
     ctx.fillRect(0, 13, SCREEN.width, TRACK_Y - 13);
