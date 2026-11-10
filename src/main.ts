@@ -25,6 +25,10 @@ import { slotsScene } from './scenes/slots';
 import { holdemScene } from './scenes/holdem';
 import { duelLobbyScene } from './scenes/duelLobby';
 import { duelHoldemScene } from './scenes/duelHoldem';
+import { annexeScene } from './scenes/annexe';
+import { scratchScene } from './scenes/scratch';
+import { raceScene } from './scenes/race';
+import { diceScene } from './scenes/dice';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 canvas.style.cursor = 'none';
@@ -40,6 +44,10 @@ const SCENES: Record<SceneName, Scene> = {
   holdem: holdemScene,
   duelLobby: duelLobbyScene,
   duelHoldem: duelHoldemScene,
+  annexe: annexeScene,
+  scratch: scratchScene,
+  race: raceScene,
+  dice: diceScene,
 };
 
 let current: Scene = lobbyScene;
@@ -65,6 +73,7 @@ function switchNow(name: SceneName): void {
   current = SCENES[name];
   currentName = name;
   hud.showBack = name !== 'lobby';
+  hud.backTo = current.parent ?? 'lobby';
   hud.title = current.title;
   current.enter?.();
 }
@@ -154,7 +163,7 @@ window.addEventListener('keydown', (e) => {
   if (wipePending) return;
   if (e.key.length === 1) current.keyChar?.(e.key);
   const consumed = current.key?.(e.code);
-  if (!consumed && e.code === 'Escape' && currentName !== 'lobby') go('lobby');
+  if (!consumed && e.code === 'Escape' && currentName !== 'lobby') go(current.parent ?? 'lobby');
 });
 
 // ------------------------------------------------------------------ transition

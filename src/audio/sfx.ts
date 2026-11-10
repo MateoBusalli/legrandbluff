@@ -162,6 +162,36 @@ export const sfx = {
     for (let i = 0; i < 3; i++) synth.noise(0.02, 0.06, { filter: 'highpass', freq: 3000, delay: i * 0.035 });
     synth.tone(120, 0.08, 0.08, { type: 'square', to: 90, delay: 0.12 });
   },
+
+  /** Grattage : la pièce racle le ticket. */
+  scratch(): void {
+    synth.noise(0.035, 0.05, { filter: 'bandpass', freq: 2100 + Math.random() * 900, q: 1.4 });
+  },
+
+  /** Sabots sur la piste : deux coups sourds rapprochés. */
+  hoof(): void {
+    synth.noise(0.035, 0.05, { filter: 'lowpass', freq: 260 });
+    synth.tone(72, 0.045, 0.045, { type: 'triangle', to: 55 });
+    synth.noise(0.03, 0.035, { filter: 'lowpass', freq: 220, delay: 0.07 });
+  },
+
+  /** Appel au départ des courses : la petite trompette. */
+  trumpet(): void {
+    const notes = [392, 523, 659, 784, 659, 784];
+    notes.forEach((f, i) => synth.tone(f, i === notes.length - 1 ? 0.3 : 0.13, 0.055, { type: 'square', delay: i * 0.13 }));
+  },
+
+  /** La cage aux dés qui tourne : cliquetis métallique. */
+  cageTick(): void {
+    synth.noise(0.02, 0.045, { filter: 'highpass', freq: 4200, q: 3 });
+    synth.tone(1900 + Math.random() * 400, 0.03, 0.015, { type: 'triangle' });
+  },
+
+  /** Un dé tombe sur le tapis. */
+  dieLand(): void {
+    synth.noise(0.04, 0.09, { filter: 'lowpass', freq: 700 });
+    synth.tone(160, 0.06, 0.06, { type: 'triangle', to: 120 });
+  },
 };
 
 // ---------------------------------------------------------------------------

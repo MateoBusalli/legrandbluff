@@ -7,7 +7,18 @@ import { toast } from '../render/toast';
 import { sfx } from '../audio/sfx';
 import { fmtChips } from '../util';
 
-type MissionKind = 'bj-wins' | 'roul-spins' | 'poker-paid' | 'slots-spins' | 'holdem-pots' | 'wager' | 'bigwin' | 'wins';
+type MissionKind =
+  | 'bj-wins'
+  | 'roul-spins'
+  | 'poker-paid'
+  | 'slots-spins'
+  | 'holdem-pots'
+  | 'scratch-tickets'
+  | 'race-bets'
+  | 'dice-rolls'
+  | 'wager'
+  | 'bigwin'
+  | 'wins';
 
 interface MissionDef {
   label: string;
@@ -26,6 +37,9 @@ function defs(lvl: number): Record<MissionKind, MissionDef> {
     'poker-paid': { label: 'FAIRE 3 MAINS PAYÉES AU POKER', short: 'POKER', goal: 3, reward: rew },
     'slots-spins': { label: 'LANCER 10 FOIS LA MACHINE', short: 'MACHINE', goal: 10, reward: rew },
     'holdem-pots': { label: "GAGNER 2 POTS AU HOLD'EM", short: "HOLD'EM", goal: 2, reward: rew },
+    'scratch-tickets': { label: 'GRATTER 3 TICKETS', short: 'GRATTAGE', goal: 3, reward: rew },
+    'race-bets': { label: 'JOUER 3 COURSES DE CANASSONS', short: 'COURSES', goal: 3, reward: rew },
+    'dice-rolls': { label: 'LANCER 5 FOIS LA CAGE AUX DÉS', short: 'LA CAGE', goal: 5, reward: rew },
     wager: { label: 'MISER AU TOTAL', short: 'TOTAL MISÉ', goal: Math.round(40 * k) * 10, reward: rew },
     bigwin: { label: 'GAGNER EN UN SEUL COUP', short: 'GROS GAIN', goal: Math.round(15 * k) * 10, reward: rew * 2 },
     wins: { label: 'GAGNER 5 PARTIES', short: 'VICTOIRES', goal: 5, reward: rew },
@@ -42,7 +56,19 @@ function hashDate(s: string): number {
 export function ensureMissions(): MissionSave[] {
   const today = todayKey();
   if (profile.missions.date !== today) {
-    const kinds: MissionKind[] = ['bj-wins', 'roul-spins', 'poker-paid', 'slots-spins', 'holdem-pots', 'wager', 'bigwin', 'wins'];
+    const kinds: MissionKind[] = [
+      'bj-wins',
+      'roul-spins',
+      'poker-paid',
+      'slots-spins',
+      'holdem-pots',
+      'scratch-tickets',
+      'race-bets',
+      'dice-rolls',
+      'wager',
+      'bigwin',
+      'wins',
+    ];
     const h = hashDate(today);
     const picked: MissionKind[] = [];
     let i = h % kinds.length;
@@ -152,6 +178,15 @@ export function missionEvent(game: GameId, wagered: number, returned: number): v
         break;
       case 'holdem-pots':
         if (game === 'holdem' && net > 0) m.progress++;
+        break;
+      case 'scratch-tickets':
+        if (game === 'scratch') m.progress++;
+        break;
+      case 'race-bets':
+        if (game === 'race') m.progress++;
+        break;
+      case 'dice-rolls':
+        if (game === 'dice') m.progress++;
         break;
       case 'wager':
         m.progress += wagered;

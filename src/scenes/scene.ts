@@ -1,8 +1,12 @@
 // Contrat d'une scène. La boucle principale route mise à jour, dessin et entrées.
 
+import type { SceneName } from '../nav';
+
 export interface Scene {
   /** Titre affiché dans la barre du haut (vide pour la salle). */
   title: string;
+  /** Scène de retour du bouton ← (la salle par défaut). */
+  parent?: SceneName;
   enter?(): void;
   /** Appelé en quittant la scène (rendre les mises non jouées, couper les sons…). */
   exit?(): void;

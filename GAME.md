@@ -62,6 +62,49 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
   rejouée), jusqu'à 5 fois, la maison dit stop ensuite.
 - Pré-sélection automatique des 5 cartes si la main servie paie déjà.
 
+### L'Annexe (`scenes/annexe.ts`) — l'arrière-salle foraine
+
+Deuxième salle, porte en bas à gauche de la grande salle (ou touche 6). Guirlandes
+qui clignotent, plancher de bois, trois échoppes à auvent rayé. Le bouton ← de la
+barre ramène à l'annexe depuis ses jeux (`Scene.parent` + `hud.backTo`). Une porte
+jumelle à droite mène au DUEL EN LIGNE (touche 7). Succès CURIEUX à l'entrée.
+
+### Grattage (`scenes/scratch.ts`, `game/scratch.ts`)
+- 4 gammes : CUIVRE 20 (niv 1), ARGENT 100 (niv 3), OR 500 (niv 6), PLATINE 2 500
+  (niv 8) — prix ×10 en salle VIP. Trois symboles identiques = gain (×1 à ×200).
+- **L'issue est tirée d'abord** (table de lots, RTP ≈ 90 %, ~33 % de tickets gagnants,
+  vérifié par Monte-Carlo), la grille construite ensuite : gagnant = exactement 3 du
+  symbole, perdant = jamais de triple MAIS deux paires dont une de gros lot — le
+  « il en manquait un » est fabriqué exprès, comme les vrais tickets.
+- **Grattage physique** : la pellicule part par sous-carrés de 4 px sous le curseur
+  (poussière argentée, son de raclage), le symbole apparaît morceau par morceau ;
+  une case se révèle à 62 % grattée. TOUT GRATTER pour les pressés. La deuxième
+  occurrence d'un symbole ≥ ×10 déclenche la tension (étincelles + message).
+- XP comptée à moitié (comme la machine : tours trop rapides). Succès SOUS LA
+  POUSSIÈRE (×20+) et BILLET EN OR (×200).
+
+### Les courses (`scenes/race.ts`, `game/race.ts`)
+- Six canassons (24 noms), poids cachés, **cotes affichées honnêtes** : marge maison
+  ~15 % (`cote = 0.85/p`, bornée [1.2, 20] — l'espérance ne dépasse jamais 1, vérifié).
+- On clique un couloir pour miser dessus (clic droit reprend), plusieurs chevaux
+  possibles. Gain = mise × cote du gagnant.
+- Le gagnant est **tiré selon les vraies probabilités avant le départ** ; les temps
+  d'arrivée placent un rival collé au gagnant (photo finish possible : flash + gel
+  + « PHOTO FINISH… »). L'animation ajoute des remontées sinusoïdales qui s'annulent
+  à l'arrivée : l'ordre final est exact, le milieu de course chahute.
+- Trompette d'appel au départ, sabots, poussière, commentaires (« X PREND LA TÊTE ! »,
+  « DERNIÈRE LIGNE DROITE ! »), tribunes en points colorés, poteau en damier.
+- Succès PREMIER GALOP (gagner) et OUTSIDER (cote ≥ 8).
+
+### La cage aux dés (`scenes/dice.ts`, `game/dice.ts`)
+- Chuck-a-luck : mises sur 1–6, chaque dé qui montre le numéro paie 1:1
+  (RTP 92,1 %), case TRIPLE à 30:1 (RTP 86,1 %).
+- La cage (barreaux dorés qui tournent, cliquetis) ballotte trois dés aux faces
+  qui défilent, puis les lâche un par un : chute, double rebond, squash à l'impact.
+- Cases gagnantes qui clignotent avec le compte (« 2 DÉS ! »), historique des
+  derniers lancers, TRIPLE ! en fanfare même sans mise dessus.
+- Succès TROIS SUR TROIS (3 dés sur votre numéro) et LE TRIPLE (toucher la case TRIPLE).
+
 ### Machine à sous (`scenes/slots.ts`)
 - 3 rouleaux, 1 ligne. 777 ×100, ♦♦♦ ×50, ★★★ ×25, BAR ×15, cloche ×8,
   cerise×3 ×5, citron×3 ×4, 2 cerises ×2, 1 cerise ×1.
@@ -80,8 +123,9 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
   (courbe longue : un niveau se mérite sur plusieurs sessions).
 - La mise max par position suit le niveau : 100, 250, 500, 1 000, 2 500… jusqu'à 100 000.
 - **Niveaux titrés** (NOVICE → ROI DU GRAND BLUFF) ; chaque montée paie `250 × niveau` jetons.
-- **Missions du jour** : 3 objectifs tirés de la date (gagner N mains, miser N au total,
-  gros gain…), mis à l'échelle du niveau, récompense en jetons. Progression alimentée par
+- **Missions du jour** : 3 objectifs tirés de la date parmi 11 genres (les trois jeux
+  de l'annexe ont les leurs : gratter 3 tickets, jouer 3 courses, 5 lancers de cage),
+  mis à l'échelle du niveau, récompense en jetons. Progression alimentée par
   `settle()`, affichée sur le tableau mural de la salle et dans l'onglet STATS.
   **Les trois faites débloquent une 4ᵉ mission DORÉE** : objectif ×2, prime ×4.
 - **Quinté du jour** : cinq numéros de roulette offerts chaque jour (tirés de la date),
@@ -102,7 +146,10 @@ police bitmap maison, audio 100 % synthétisé, zéro asset.
 - Bonus quotidien : 200 + 100 par jour de série (plafond 1 000).
 - Fauché (< 5 jetons) : « prêt du patron » +100, compteur de honte persistant.
 - `settle(jeu, misé, rendu)` centralise : crédit, stats, XP, niveau, succès, missions.
-- 14 succès (`achievements.ts`) avec descriptions, onglet SUCCÈS de la salle.
+- 27 succès (`achievements.ts`) avec descriptions, onglet SUCCÈS de la salle.
+- **Niveaux titrés** étendus jusqu'au 13 (EMPEREUR DU TAPIS, LE PATRON VOUS CRAINT,
+  MYTHE DU PIXEL).
+- L'onglet STATS liste les **8 jeux** ; les missions y tiennent en grille compacte 2×2.
 - **Options** (onglet OPTIONS, fenêtre façon Overcue : ouverture animée, onglets à
   soulignement glissant, lignes entièrement cliquables, interrupteurs qui coulissent) :
   volume (slider attrapable + boutons −/+), musique, effets, secousses d'écran,
@@ -228,10 +275,16 @@ firefox --headless --profile /tmp/p --no-remote --screenshot out.png \
   --window-size=1440,810 "http://localhost:5199/?scene=roulette&act=1&warp=8"
 ```
 
+Scènes disponibles : `lobby`, `blackjack`, `roulette`, `poker`, `slots`, `holdem`,
+`duelLobby`, `duelHoldem`, `annexe`, `scratch`, `race`, `dice`.
+
+Les RTP des jeux de l'annexe sont vérifiés par Monte-Carlo (script jetable compilé
+en CJS depuis `game/scratch|race|dice.ts`) : grattage ≈ 0,90, pire espérance par
+cheval ≤ 1, cage = 199/216 par numéro et 31/36 sur le TRIPLE.
+
 ## 6. Pistes suivantes
 
 - Craps, bandit manchot à 5 rouleaux, vidéo poker Deuces Wild.
+- Tiercé dans l'ordre aux courses (3 chevaux, grosse cote), réunions à cotes persistantes.
 - Tableau des gains récents dans la salle (« untel a touché 3 500 »), faux grand livre.
-- Missions quotidiennes (« gagnez 3 mains de blackjack ») pour la boucle de retour.
 - Mode plein écran + habillage mobile (les pointer events sont déjà en place).
-- Jackpot progressif commun alimenté par un % des mises de la machine.

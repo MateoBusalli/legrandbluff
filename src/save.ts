@@ -13,7 +13,7 @@ export interface GameStats {
   net: number;
 }
 
-export type GameId = 'bj' | 'roulette' | 'poker' | 'slots' | 'holdem';
+export type GameId = 'bj' | 'roulette' | 'poker' | 'slots' | 'holdem' | 'scratch' | 'race' | 'dice';
 
 /** Une mission du jour (générée par game/missions.ts). */
 export interface MissionSave {
@@ -57,7 +57,16 @@ function fresh(): Profile {
     bailouts: 0,
     daily: { last: '', streak: 0 },
     ach: {},
-    stats: { bj: freshStats(), roulette: freshStats(), poker: freshStats(), slots: freshStats(), holdem: freshStats() },
+    stats: {
+      bj: freshStats(),
+      roulette: freshStats(),
+      poker: freshStats(),
+      slots: freshStats(),
+      holdem: freshStats(),
+      scratch: freshStats(),
+      race: freshStats(),
+      dice: freshStats(),
+    },
     missions: { date: '', list: [] },
     jackpot: 1000,
     ticket: { date: '', numbers: [], won: false },

@@ -58,6 +58,10 @@ const CAB_W = 88;
 const CAB_H = 96;
 const TITLE = 'LE GRAND BLUFF';
 
+/** Les deux portes du fond : l'annexe foraine et le duel en ligne. */
+const DOOR_ANNEXE = { x: 14, y: 186, w: 142, h: 34 };
+const DOOR_DUEL = { x: 324, y: 186, w: 142, h: 34 };
+
 /** Fenêtre de l'overlay et ses onglets. */
 const OV = { x: 40, y: 14, w: 400, h: 244 };
 const TAB = { y: OV.y + 22, w: 86, h: 17, gap: 2 };
@@ -340,6 +344,16 @@ class LobbyScene implements Scene {
       this.toggleVip();
       return;
     }
+    if (inRect(x, y, DOOR_ANNEXE.x, DOOR_ANNEXE.y, DOOR_ANNEXE.w, DOOR_ANNEXE.h)) {
+      sfx.click();
+      go('annexe');
+      return;
+    }
+    if (inRect(x, y, DOOR_DUEL.x, DOOR_DUEL.y, DOOR_DUEL.w, DOOR_DUEL.h)) {
+      sfx.click();
+      go('duelLobby');
+      return;
+    }
     for (const c of CABINETS) {
       if (inRect(x, y, c.x, CAB_Y - 4, CAB_W, CAB_H + 8)) {
         sfx.click();
@@ -410,6 +424,14 @@ class LobbyScene implements Scene {
       go(CABINETS[idx].id);
       return true;
     }
+    if (code === 'Digit6') {
+      go('annexe');
+      return true;
+    }
+    if (code === 'Digit7') {
+      go('duelLobby');
+      return true;
+    }
     return false;
   }
 
@@ -445,6 +467,8 @@ class LobbyScene implements Scene {
     } else {
       this.drawWallet(ctx);
     }
+    this.drawDoor(ctx, DOOR_ANNEXE, "L'ANNEXE →", 'GRATTAGE · COURSES · DÉS', PAL.orange, 6);
+    this.drawDoor(ctx, DOOR_DUEL, '♠ DUEL EN LIGNE', "HOLD'EM À DEUX JOUEURS", PAL.cyan, 7);
 
     for (const b of this.buttons) drawButton(ctx, b);
     drawText(ctx, 'CASINO SANS ARGENT RÉEL · LES JETONS NE VALENT QUE LA GLOIRE', 240, 263, PAL.gray, { align: 'center' });
@@ -508,6 +532,34 @@ class LobbyScene implements Scene {
     } else {
       toast('RETOUR EN SALLE CLASSIQUE', '');
     }
+  }
+
+  /** Une porte du fond de salle : auvent rayé, enseigne, raccourci clavier. */
+  private drawDoor(
+    ctx: CanvasRenderingContext2D,
+    r: { x: number; y: number; w: number; h: number },
+    label: string,
+    sub: string,
+    accent: string,
+    hotkey: number,
+  ): void {
+    const k = easeOutCubic(clamp((this.t - 0.9) / 0.4, 0, 1));
+    if (k <= 0.01) return;
+    const hover = !this.open && inRect(pointer.x, pointer.y, r.x, r.y, r.w, r.h);
+    if (hover) requestHand();
+    ctx.globalAlpha = k;
+    cutRect(ctx, r.x + 1, r.y + 2, r.w, r.h, PAL.black);
+    cutRect(ctx, r.x, r.y, r.w, r.h, PAL.night1);
+    for (let c = 0; c < r.w - 4; c += 10) {
+      ctx.fillStyle = (c / 10) % 2 === 0 ? accent : PAL.cream;
+      ctx.fillRect(r.x + 2 + c, r.y + 2, Math.min(10, r.w - 4 - c), 4);
+    }
+    cutRectOutline(ctx, r.x, r.y, r.w, r.h, hover ? accent : PAL.night3);
+    const blink = hover || Math.floor(this.t * 2) % 4 === 0;
+    drawText(ctx, label, r.x + (r.w >> 1), r.y + 10, blink ? accent : PAL.cream, { align: 'center' });
+    drawText(ctx, sub, r.x + (r.w >> 1), r.y + 21, hover ? PAL.grayLight : PAL.gray, { align: 'center' });
+    drawText(ctx, String(hotkey), r.x + 4, r.y + r.h - 9, PAL.night3);
+    ctx.globalAlpha = 1;
   }
 
   private drawBoards(ctx: CanvasRenderingContext2D): void {
@@ -734,8 +786,17 @@ class LobbyScene implements Scene {
   }
 
   private drawStatsTab(ctx: CanvasRenderingContext2D): void {
-    const names: Record<GameId, string> = { bj: 'BLACKJACK', roulette: 'ROULETTE', holdem: "HOLD'EM", poker: 'VIDÉO POKER', slots: 'MACHINE' };
-    let ly = OV.y + 56;
+    const names: Record<GameId, string> = {
+      bj: 'BLACKJACK',
+      roulette: 'ROULETTE',
+      holdem: "HOLD'EM",
+      poker: 'VIDÉO POKER',
+      slots: 'MACHINE',
+      scratch: 'GRATTAGE',
+      race: 'COURSES',
+      dice: 'LA CAGE',
+    };
+    let ly = OV.y + 54;
     drawText(ctx, 'JEU', LABEL_X, ly, PAL.gray);
     drawText(ctx, 'PARTIES', OV.x + 190, ly, PAL.gray, { align: 'right' });
     drawText(ctx, 'GAGNÉES', OV.x + 260, ly, PAL.gray, { align: 'right' });
@@ -743,7 +804,7 @@ class LobbyScene implements Scene {
     ly += 10;
     let totalPlayed = 0;
     let totalNet = 0;
-    for (const g of ['bj', 'roulette', 'holdem', 'poker', 'slots'] as GameId[]) {
+    for (const g of ['bj', 'roulette', 'holdem', 'poker', 'slots', 'scratch', 'race', 'dice'] as GameId[]) {
       const st = profile.stats[g];
       totalPlayed += st.played;
       totalNet += st.net;
@@ -754,31 +815,35 @@ class LobbyScene implements Scene {
       ly += 9;
     }
     ctx.fillStyle = PAL.night2;
-    ctx.fillRect(LABEL_X, ly + 1, ROW_W - 16, 1);
-    ly += 5;
+    ctx.fillRect(LABEL_X, ly, ROW_W - 16, 1);
+    ly += 4;
     drawText(ctx, 'TOTAL', LABEL_X, ly, PAL.gold);
     drawText(ctx, String(totalPlayed), OV.x + 190, ly, PAL.gold, { align: 'right' });
     drawText(ctx, (totalNet >= 0 ? '+' : '') + fmtChips(totalNet), OV.x + 340, ly, totalNet >= 0 ? PAL.green : PAL.red, { align: 'right' });
-    ly += 13;
+    ly += 12;
     const lvl = level();
     drawText(ctx, `NIVEAU ${lvl} · ${levelTitle(lvl)}`, LABEL_X, ly, PAL.violet);
-    drawText(ctx, `XP ${fmtChips(profile.xp)}`, OV.x + 260, ly, PAL.grayLight, { align: 'right' });
     drawText(ctx, `JACKPOT ${fmtChips(profile.jackpot)}`, OV.x + OV.w - 16, ly, PAL.gold, { align: 'right' });
     ly += 10;
     drawText(ctx, `MEILLEUR GAIN : ${fmtChips(profile.bestWin)}`, LABEL_X, ly, PAL.gold);
     drawText(ctx, `PRÊTS DU PATRON : ${profile.bailouts}`, OV.x + OV.w - 16, ly, profile.bailouts > 0 ? PAL.orange : PAL.grayLight, {
       align: 'right',
     });
-    ly += 14;
+    ly += 13;
     const [got, total] = achCount();
     this.tally(ctx, ly, 'SUCCÈS', got, total);
-    ly += 16;
+    ly += 15;
     drawText(ctx, 'MISSIONS DU JOUR', LABEL_X, ly, PAL.gold);
-    ly += 11;
-    for (const m of profile.missions.list) {
-      this.tally(ctx, ly, m.label, Math.min(m.progress, m.goal), m.goal, m.done ? '★' : '+' + fmtChips(m.reward));
-      ly += 15;
-    }
+    ly += 10;
+    // Grille compacte 2 × 2 : les détails vivent sur le tableau mural.
+    profile.missions.list.forEach((m, i) => {
+      const x = i % 2 === 0 ? LABEL_X : OV.x + 204;
+      const y = ly + Math.floor(i / 2) * 11;
+      drawText(ctx, m.short, x, y, m.golden ? PAL.gold : PAL.cream);
+      const right = i % 2 === 0 ? OV.x + 190 : OV.x + OV.w - 16;
+      if (m.done) drawText(ctx, '★ FAIT', right, y, PAL.green, { align: 'right' });
+      else drawText(ctx, `${fmtChips(Math.min(m.progress, m.goal))}/${fmtChips(m.goal)} · +${fmtChips(m.reward)}`, right, y, PAL.grayLight, { align: 'right' });
+    });
   }
 
   private drawSuccesTab(ctx: CanvasRenderingContext2D): void {

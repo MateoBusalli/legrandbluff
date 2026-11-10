@@ -35,6 +35,9 @@ const LEVEL_TITLES = [
   'BARON DU JEU',
   'LÉGENDE',
   'ROI DU GRAND BLUFF',
+  'EMPEREUR DU TAPIS',
+  'LE PATRON VOUS CRAINT',
+  'MYTHE DU PIXEL',
 ];
 export function levelTitle(l: number): string {
   return LEVEL_TITLES[Math.min(l - 1, LEVEL_TITLES.length - 1)];
@@ -110,9 +113,9 @@ export function registerResult(game: GameId, wagered: number, returned: number):
   } else if (returned < wagered) {
     streak = 0;
   }
-  // La machine à sous ne rapporte que la moitié de l'XP : ses tours sont trop
-  // rapides pour peser autant qu'une main jouée.
-  profile.xp += game === 'slots' ? Math.round(wagered / 2) : wagered;
+  // La machine à sous et le grattage ne rapportent que la moitié de l'XP :
+  // leurs tours sont trop rapides pour peser autant qu'une main jouée.
+  profile.xp += game === 'slots' || game === 'scratch' ? Math.round(wagered / 2) : wagered;
   const after = level();
   save();
   return { levelsGained: after - before, newLevel: after };

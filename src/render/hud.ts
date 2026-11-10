@@ -14,7 +14,7 @@ import { drawText, drawTextScaled, textWidth } from './font';
 import { inRect, cutRect, cutRectOutline } from './ui';
 import { requestHand } from './cursor';
 import { Roller, fmtChips, easeOutBack, clamp } from '../util';
-import { go } from '../nav';
+import { go, type SceneName } from '../nav';
 
 export const HUD_H = 13;
 /** Où atterrissent les jetons de gain qui volent vers le compteur. */
@@ -31,6 +31,8 @@ class Hud {
   private streakPopT = 0;
   showBack = true;
   title = '';
+  /** Où ramène le bouton ← (l'annexe pour ses jeux, la salle sinon). */
+  backTo: SceneName = 'lobby';
 
   /** Petit pop du compteur (arrivée d'un jeton volant). */
   bump(): void {
@@ -80,7 +82,7 @@ class Hud {
     if (this.showBack) {
       const hov = inRect(pointer.x, pointer.y, 0, 0, 48, HUD_H);
       if (hov) requestHand();
-      drawText(ctx, '← SALLE', 5, 4, hov ? PAL.gold : PAL.grayLight);
+      drawText(ctx, this.backTo === 'annexe' ? '← ANNEXE' : '← SALLE', 5, 4, hov ? PAL.gold : PAL.grayLight);
     }
     if (this.title) drawText(ctx, this.title, 240, 4, PAL.creamShade, { align: 'center' });
 
@@ -128,7 +130,7 @@ class Hud {
     if (y >= HUD_H) return false;
     if (this.showBack && inRect(x, y, 0, 0, 48, HUD_H)) {
       sfx.click();
-      goLobby();
+      go(this.backTo);
       return true;
     }
     if (inRect(x, y, 462, 0, 18, HUD_H)) {
@@ -146,10 +148,6 @@ class Hud {
     }
     return true; // la barre absorbe les clics même à vide
   }
-}
-
-function goLobby(): void {
-  go('lobby');
 }
 
 export const hud = new Hud();
