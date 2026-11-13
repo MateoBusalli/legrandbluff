@@ -73,6 +73,9 @@ class Fx {
   private flashAlpha = 0;
   private punchK = 0;
   private hitstopT = 0;
+  private slowmoT = 0;
+  // La fête : survit aux changements de scène (l'enseigne de la salle y participe).
+  private partyT = 0;
 
   reset(): void {
     this.particles.length = 0;
@@ -83,6 +86,7 @@ class Fx {
     this.flashAlpha = 0;
     this.punchK = 0;
     this.hitstopT = 0;
+    this.slowmoT = 0;
   }
 
   // ---- Animations « abusées » (façon CloverPit), coupables via les options ----
@@ -98,6 +102,29 @@ class Fx {
     if (this.hitstopT <= 0) return false;
     this.hitstopT -= dt;
     return true;
+  }
+
+  /** Ralenti : le temps du jeu s'écoule à 35 % pendant d secondes. */
+  slowmo(d: number): void {
+    if (!settings.juice) return;
+    this.slowmoT = Math.max(this.slowmoT, d);
+  }
+
+  /** À appeler chaque frame avec le dt réel : décompte et renvoie l'échelle de temps. */
+  timeScale(dt: number): number {
+    this.partyT = Math.max(0, this.partyT - dt);
+    if (this.slowmoT <= 0) return 1;
+    this.slowmoT -= dt;
+    return 0.35;
+  }
+
+  /** Mode fête : la salle entière célèbre (enseigne, chenillard de bord d'écran). */
+  party(d: number): void {
+    this.partyT = Math.max(this.partyT, d);
+  }
+
+  partyActive(): boolean {
+    return this.partyT > 0;
   }
 
   /** Coup de zoom : l'écran pousse vers l'avant puis se replace. */
@@ -254,6 +281,45 @@ class Fx {
     }
   }
 
+  /** Canons à confettis : deux salves croisées depuis les coins bas de l'écran. */
+  confettiCannons(n: number): void {
+    for (let i = 0; i < n; i++) {
+      const left = i % 2 === 0;
+      this.particles.push({
+        kind: 'confetti',
+        x: left ? 4 : SCREEN.width - 4,
+        y: SCREEN.height - 6,
+        vx: (left ? 1 : -1) * rfloat(60, 190),
+        vy: rfloat(-290, -170),
+        g: 210,
+        t: -rfloat(0, 0.25), // salve étalée, pas un bloc
+        dur: rfloat(1.4, 2.4),
+        color: pick(CONFETTI_COLORS),
+        size: 2,
+        spin: rfloat(4, 11),
+      });
+    }
+  }
+
+  /** Volutes de fumée : pixels gris qui montent en dérivant (flamme éteinte, cigare). */
+  smoke(x: number, y: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      this.particles.push({
+        kind: 'px',
+        x: x + rfloat(-3, 3),
+        y: y + rfloat(-2, 2),
+        vx: rfloat(-6, 6),
+        vy: rfloat(-18, -8),
+        g: -14, // la fumée accélère vers le haut
+        t: -i * 0.06,
+        dur: rfloat(0.5, 1.1),
+        color: pick([PAL.gray, PAL.grayLight]),
+        size: 1,
+        spin: 0,
+      });
+    }
+  }
+
   /** Texte qui surgit (pop) puis monte en s'effaçant. */
   floatText(x: number, y: number, str: string, color: string, opts: { scale?: number; dur?: number; rise?: number } = {}): void {
     this.texts.push({
@@ -291,6 +357,7 @@ class Fx {
     for (const cb of arrived) cb();
     for (const p of this.particles) {
       p.t += dt;
+      if (p.t < 0) continue; // salve différée : la particule attend son tour
       p.vy += p.g * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -300,7 +367,7 @@ class Fx {
         p.vy *= 1 - dt * 3;
       }
     }
-    this.particles = this.particles.filter((p) => p.t < p.dur && p.y < SCREEN.height + 8);
+    this.particles = this.particles.filter((p) => p.t < p.dur && p.y < SCREEN.height + 8 && p.y > -12);
     for (const t of this.texts) t.t += dt;
     this.texts = this.texts.filter((t) => t.t < t.dur);
   }
@@ -308,6 +375,7 @@ class Fx {
   /** Particules et textes, dessinés dans le repère secoué. */
   drawWorld(ctx: CanvasRenderingContext2D): void {
     for (const p of this.particles) {
+      if (p.t < 0) continue;
       const x = Math.round(p.x);
       const y = Math.round(p.y);
       const left = 1 - p.t / p.dur;
@@ -363,6 +431,34 @@ class Fx {
 
   /** Flash plein écran, hors secousse. */
   drawOverlay(ctx: CanvasRenderingContext2D): void {
+    // Mode fête : chenillard coloré sur le pourtour de l'écran, qui s'estompe à la fin.
+    if (this.partyT > 0) {
+      const a = Math.min(1, this.partyT / 1.5);
+      const tick = Math.floor(performance.now() / 110);
+      ctx.globalAlpha = 0.9 * a;
+      const step = 16;
+      const perim = (SCREEN.width + SCREEN.height) * 2;
+      for (let d = 0; d < perim; d += step) {
+        let x: number;
+        let y: number;
+        if (d < SCREEN.width) {
+          x = d;
+          y = 14; // sous la barre du haut
+        } else if (d < SCREEN.width + SCREEN.height) {
+          x = SCREEN.width - 3;
+          y = d - SCREEN.width;
+        } else if (d < SCREEN.width * 2 + SCREEN.height) {
+          x = SCREEN.width - (d - SCREEN.width - SCREEN.height);
+          y = SCREEN.height - 3;
+        } else {
+          x = 1;
+          y = SCREEN.height - (d - SCREEN.width * 2 - SCREEN.height);
+        }
+        ctx.fillStyle = CONFETTI_COLORS[(Math.floor(d / step) + tick) % CONFETTI_COLORS.length];
+        ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
     if (this.flashAlpha > 0.01) {
       ctx.globalAlpha = Math.min(0.85, this.flashAlpha);
       ctx.fillStyle = this.flashColor;

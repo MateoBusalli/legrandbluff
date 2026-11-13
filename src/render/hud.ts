@@ -29,6 +29,8 @@ class Hud {
   private gainAccT = 0;
   private lastStreak = 0;
   private streakPopT = 0;
+  private fizzleT = 0;
+  private fizzleN = 0;
   showBack = true;
   title = '';
   /** Où ramène le bouton ← (l'annexe pour ses jeux, la salle sinon). */
@@ -60,8 +62,16 @@ class Hud {
     this.flashT = Math.max(0, this.flashT - dt);
     this.bumpT = Math.max(0, this.bumpT - dt);
     this.streakPopT = Math.max(0, this.streakPopT - dt);
+    this.fizzleT = Math.max(0, this.fizzleT - dt);
     if (winStreak() !== this.lastStreak) {
       if (winStreak() > this.lastStreak) this.streakPopT = 0.4;
+      else if (this.lastStreak >= 2) {
+        // La flamme s'éteint : pschitt, volutes, le texte retombe en gris.
+        this.fizzleT = 0.9;
+        this.fizzleN = this.lastStreak;
+        sfx.fizzle();
+        fx.smoke(100, 8, 10);
+      }
       this.lastStreak = winStreak();
     }
     this.roller.update(dt);
@@ -91,6 +101,12 @@ class Hud {
       const pop = 1 + 0.5 * easeOutBack(clamp(this.streakPopT / 0.4, 0, 1));
       const hot = winStreak() >= 5;
       drawTextScaled(ctx, '★ SÉRIE ×' + winStreak(), 76, 6, hot ? PAL.red : PAL.orange, pop);
+    } else if (this.fizzleT > 0) {
+      // La série vient de casser : le texte grisé retombe en crachotant.
+      const k = 1 - this.fizzleT / 0.9;
+      if (Math.floor(this.fizzleT * 20) % 3 !== 0) {
+        drawText(ctx, '★ SÉRIE ×' + this.fizzleN, 76, 6 + Math.round(k * 5), PAL.gray);
+      }
     }
 
     // Niveau + barre d'XP (elle s'excite tout près du niveau suivant).

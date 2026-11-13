@@ -13,7 +13,7 @@ import { banner } from '../render/banner';
 import { drawText, drawTextScaled } from '../render/font';
 import { panel, drawButton, clickButtons, inRect, cutRect, cutRectOutline, pixelCircle, type Button } from '../render/ui';
 import { requestHand } from '../render/cursor';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { generateScratch, SCRATCH_SYMBOLS, SCRATCH_TIERS, type ScratchGrid } from '../game/scratch';
 import { unlock } from '../achievements';
 import { fmtChips, Scheduler, easeOutBack, clamp } from '../util';
@@ -235,11 +235,10 @@ class ScratchScene implements Scene {
       this.msg = `TROIS ${sym.name} · ×${sym.mult} !`;
       this.msgColor = sym.color;
       if (!silent) {
-        const tier = (sym.mult >= 50 ? 3 : sym.mult >= 10 ? 2 : 1) as 1 | 2 | 3;
+        const tier = celebrate(gcx, gcy, sym.mult);
         banner('+' + fmtChips(returned), { big: tier >= 2, color: PAL.yellow, sub: `3 × ${sym.name}` });
-        sfx.win(tier);
+        sfx.win(Math.min(3, tier));
         payoutFlight(gcx, gcy, returned);
-        fx.bigWin(gcx, gcy, tier);
       }
       if (sym.mult >= 20) unlock('scratch-big');
       if (sym.mult >= 200) unlock('scratch-gold');

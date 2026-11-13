@@ -6,7 +6,7 @@ import { SCREEN } from '../config';
 import { PAL } from '../palette';
 import { profile, save } from '../save';
 import { maxBet, spend, vipMult } from '../economy';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { unlock } from '../achievements';
 import { weighted, pick, rint } from '../rng';
 import { sfx } from '../audio/sfx';
@@ -296,19 +296,18 @@ class SlotsScene implements Scene {
       unlock('slots-jackpot');
       banner('JACKPOT 777', { big: true, color: PAL.yellow, sub: '+' + fmtChips(returned) + ' DONT ' + fmtChips(jp) + ' DE JACKPOT' });
       sfx.jackpot();
-      fx.bigWin(CAB.x + CAB.w / 2, WIN_Y + WIN_H / 2, 3);
-      fx.coinRain(40);
+      celebrate(CAB.x + CAB.w / 2, WIN_Y + WIN_H / 2, mult);
     } else if (mult >= 15) {
       banner('GROS LOT !', { big: true, color: PAL.yellow, sub: '+' + fmtChips(returned) });
       sfx.win(3);
-      fx.bigWin(CAB.x + CAB.w / 2, WIN_Y + WIN_H / 2, 3);
-      fx.confettiBurst(CAB.x + CAB.w / 2, 100, 30);
+      celebrate(CAB.x + CAB.w / 2, WIN_Y + WIN_H / 2, mult);
     } else if (mult >= 4) {
       sfx.win(2);
-      fx.bigWin(CAB.x + CAB.w / 2, 180, 1);
+      celebrate(CAB.x + CAB.w / 2, 180, mult);
     } else {
       sfx.win(mult >= 2 ? 1 : 0);
       fx.coinBurst(CAB.x + CAB.w / 2, 180, 6);
+      celebrate(CAB.x + CAB.w / 2, 180, mult);
     }
     this.sched.after(0.3, () => {
       this.phase = 'idle';

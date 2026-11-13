@@ -7,7 +7,7 @@ import { felts } from '../theme';
 import { profile } from '../save';
 import { maxBet, spend, grant } from '../economy';
 import { WHEEL_ORDER, numberColor, spotKey, spotLabel, payoutMult, spotWins, type BetSpot } from '../game/roulette';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { ensureTicket, tryTicket, ticketReward } from '../game/missions';
 import { unlock } from '../achievements';
 import { rint, rfloat } from '../rng';
@@ -345,11 +345,10 @@ class RouletteScene implements Scene {
       if (this.seriesWins >= 3) unlock('roulette-serie');
       if (wonNum) unlock('roulette-plein');
       const ratio = returned / Math.max(1, wagered);
-      const tier = ratio >= 12 ? 3 : ratio >= 4 ? 2 : ratio >= 2 ? 1 : 0;
+      const tier = celebrate(CX, CY, ratio);
       banner('+' + fmtChips(net), { big: tier >= 2, color: PAL.yellow, sub: wonNum ? 'NUMÉRO PLEIN !' : undefined });
-      sfx.win(tier);
+      sfx.win(Math.min(3, tier));
       payoutFlight(CX, CY, returned);
-      fx.bigWin(CX, CY, Math.max(1, tier) as 1 | 2 | 3);
     } else if (net === 0 && returned > 0) {
       sfx.push();
       payoutFlight(CX, CY, returned);

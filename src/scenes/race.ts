@@ -14,7 +14,7 @@ import { drawText, drawTextScaled } from '../render/font';
 import { drawButton, clickButtons, inRect, cutRect, cutRectOutline, drawChipStack, drawDock, type Button } from '../render/ui';
 import { ChipPicker } from '../render/chipPicker';
 import { requestHand } from '../render/cursor';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { makeField, drawWinner, finishTimes, type Runner } from '../game/race';
 import { unlock } from '../achievements';
 import { fmtChips, Scheduler, clamp } from '../util';
@@ -261,11 +261,11 @@ class RaceScene implements Scene {
     if (!silent) {
       fx.confettiBurst(FINISH_X, this.laneY(this.winner) + 10, 24);
       if (returned > 0) {
-        const tier = (w.cote >= 8 ? 3 : w.cote >= 4 ? 2 : 1) as 1 | 2 | 3;
+        const ratio = returned / Math.max(1, wagered);
+        const tier = Math.max(1, celebrate(FINISH_X - 40, this.laneY(this.winner) + 12, ratio));
         banner(`${w.name} GAGNE !`, { big: tier >= 2, color: PAL.yellow, sub: `COTE ${w.cote} · +${fmtChips(returned)}` });
-        sfx.win(tier);
+        sfx.win(Math.min(3, tier));
         payoutFlight(FINISH_X - 40, this.laneY(this.winner) + 12, returned);
-        fx.bigWin(FINISH_X - 40, this.laneY(this.winner) + 12, tier);
         unlock('race-win');
         if (w.cote >= 8) unlock('race-outsider');
       } else {

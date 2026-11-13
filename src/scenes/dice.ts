@@ -16,7 +16,7 @@ import { drawText } from '../render/font';
 import { panel, drawButton, clickButtons, inRect, cutRect, cutRectOutline, drawChipStack, drawDock, type Button } from '../render/ui';
 import { ChipPicker } from '../render/chipPicker';
 import { requestHand } from '../render/cursor';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { diceReturn, type DiceSpot } from '../game/dice';
 import { unlock } from '../achievements';
 import { fmtChips, Scheduler, clamp } from '../util';
@@ -287,11 +287,10 @@ class DiceScene implements Scene {
       }
       if (net > 0) {
         const ratio = returned / Math.max(1, wagered);
-        const tier = (ratio >= 10 ? 3 : ratio >= 3 ? 2 : 1) as 1 | 2 | 3;
+        const tier = celebrate(CX, CY + 40, ratio);
         banner('+' + fmtChips(net), { big: tier >= 2, color: PAL.yellow, sub: triple ? 'TRIPLE · 30:1' : undefined });
-        sfx.win(tier);
+        sfx.win(Math.min(3, tier));
         payoutFlight(CX, CY + 40, returned);
-        fx.bigWin(CX, CY + 40, tier);
         this.winFlashT = 2.2;
       } else if (net === 0 && returned > 0) {
         sfx.push();

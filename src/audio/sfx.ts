@@ -151,6 +151,21 @@ export const sfx = {
     synth.noise(0.2, 0.09, { filter: 'bandpass', freq: 2600, to: 320, q: 1.3 });
   },
 
+  /** Canon à confettis : POP sourd puis sifflement qui monte. */
+  cannon(): void {
+    synth.noise(0.06, 0.12, { filter: 'lowpass', freq: 420 });
+    synth.tone(90, 0.08, 0.09, { type: 'square', to: 60 });
+    synth.noise(0.3, 0.05, { filter: 'bandpass', freq: 900, to: 4200, q: 2, delay: 0.05 });
+    synth.noise(0.06, 0.1, { filter: 'lowpass', freq: 420, delay: 0.16 });
+    synth.tone(90, 0.08, 0.08, { type: 'square', to: 60, delay: 0.16 });
+  },
+
+  /** La flamme de série s'éteint : pschitt mouillé, descendant. */
+  fizzle(): void {
+    synth.noise(0.35, 0.07, { filter: 'bandpass', freq: 3800, to: 600, q: 1.2 });
+    synth.tone(220, 0.3, 0.035, { type: 'triangle', to: 70 });
+  },
+
   /** Tampon « GARDÉE » au poker. */
   stamp(): void {
     synth.tone(220, 0.05, 0.08, { type: 'square', to: 150 });

@@ -9,7 +9,7 @@ import { profile } from '../save';
 import { maxBet, spend, grant, vipMult } from '../economy';
 import { newDeck, rankLabel, SUIT_CH, type Card } from '../game/deck';
 import { bestOf, handStrength, aiDecide, CAT_NAMES, PATRON_LINES } from '../game/holdem';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { unlock } from '../achievements';
 import { go } from '../nav';
 import { shuffle, pick } from '../rng';
@@ -479,7 +479,8 @@ class HoldemScene implements Scene {
         this.msgColor = PAL.green;
         banner(CAT_NAMES[mine.cat] + ' !', { big: net >= this.bb * 10, color: PAL.yellow, sub: '+' + fmtChips(net) });
         sfx.win(net >= this.bb * 10 ? 3 : 2);
-        fx.bigWin(240, BOARD_Y + 16, net >= this.bb * 10 ? 3 : 2);
+        // Le palier suit la taille du pot en blindes : le tapis doublé fait péter les canons.
+        celebrate(240, BOARD_Y + 16, net / this.bb);
         payoutFlight(240, BOARD_Y + 16, returned);
         unlock('holdem-pot');
         if (this.wasAllin) unlock('holdem-allin');

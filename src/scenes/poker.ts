@@ -6,7 +6,7 @@ import { PAL } from '../palette';
 import { profile } from '../save';
 import { maxBet, spend, grant, vipMult } from '../economy';
 import { newDeck, evalPoker, rankLabel, type Card, type PokerRank } from '../game/deck';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { unlock } from '../achievements';
 import { shuffle } from '../rng';
 import { sfx } from '../audio/sfx';
@@ -228,17 +228,12 @@ class PokerScene implements Scene {
       unlock('poker-full');
       banner('QUINTE FLUSH ROYALE', { big: true, color: PAL.yellow, sub: '+' + fmtChips(this.pot) });
       sfx.jackpot();
-      fx.bigWin(240, 128, 3);
-      fx.coinRain(40);
+      celebrate(240, 128, row.mult);
     } else {
       if (row.mult >= 9) unlock('poker-full');
-      const tier = row.mult >= 25 ? 3 : row.mult >= 6 ? 2 : row.mult >= 2 ? 1 : 0;
+      const tier = celebrate(240, 128, row.mult);
       if (tier >= 2) banner(row.label, { big: tier >= 3, color: PAL.yellow, sub: '+' + fmtChips(this.pot) });
-      sfx.win(tier);
-      if (tier >= 2) {
-        fx.bigWin(240, 128, tier as 2 | 3);
-        fx.confettiBurst(240, 120, 26);
-      }
+      sfx.win(Math.min(3, tier));
     }
   }
 

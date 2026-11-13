@@ -37,6 +37,30 @@ export function payoutFlight(x: number, y: number, amount: number): void {
   }
 }
 
+/**
+ * Célébration graduée par le multiple du gain (retour / mise) : ×2 clin d'œil,
+ * ×5 confettis, ×20 ralenti + canons, ×50 la salle entière fait la fête 10 s.
+ * Renvoie le palier atteint (0 à 4) — les scènes gardent leurs sons et bannières.
+ */
+export function celebrate(x: number, y: number, mult: number): number {
+  const tier = mult >= 50 ? 4 : mult >= 20 ? 3 : mult >= 5 ? 2 : mult >= 2 ? 1 : 0;
+  if (tier <= 0) return 0;
+  fx.bigWin(x, y, Math.min(3, tier) as 1 | 2 | 3);
+  if (tier >= 2) fx.confettiBurst(x, y, 8 + tier * 8);
+  if (tier >= 3) {
+    fx.slowmo(0.55);
+    fx.confettiCannons(24);
+    sfx.cannon();
+  }
+  if (tier >= 4) {
+    fx.slowmo(1.0);
+    fx.confettiCannons(36);
+    fx.coinRain(34);
+    fx.party(10);
+  }
+  return tier;
+}
+
 export function settle(game: GameId, wagered: number, returned: number): void {
   if (returned > 0) grant(returned);
   if (wagered >= 1000) unlock('high-roller');

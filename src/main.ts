@@ -204,7 +204,8 @@ function frame(now: number): void {
   // Gel d'image (animations abusées) : le jeu se fige, l'interface continue.
   const frozen = fx.tickHitstop(dt);
   // Mode rapide : le jeu (scène + effets) tourne plus vite, pas l'interface.
-  const gdt = settings.fast ? dt * 1.6 : dt;
+  // Ralenti de célébration par-dessus : les gros gains s'étirent.
+  const gdt = (settings.fast ? dt * 1.6 : dt) * fx.timeScale(dt);
   if (!frozen) {
     current.update(gdt);
     fx.update(gdt);

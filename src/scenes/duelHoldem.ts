@@ -21,13 +21,12 @@ import {
   type DuelSnap,
   type DuelResult,
 } from '../game/holdemDuel';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { unlock } from '../achievements';
 import { duel, listenNet, dropSession } from '../net/session';
 import type { NetMsg } from '../net/relay';
 import { go } from '../nav';
 import { sfx } from '../audio/sfx';
-import { fx } from '../render/fx';
 import { banner } from '../render/banner';
 import { toast } from '../render/toast';
 import { drawText, drawTextScaled } from '../render/font';
@@ -430,7 +429,7 @@ class DuelHoldemScene implements Scene {
       if (s.result.win) {
         banner(s.result.label, { big: s.result.net >= s.bb * 10, color: PAL.yellow, sub: '+' + fmtChips(s.result.net) });
         sfx.win(s.result.net >= s.bb * 10 ? 3 : 2);
-        fx.bigWin(240, BOARD_Y + 16, s.result.net >= s.bb * 10 ? 3 : 2);
+        celebrate(240, BOARD_Y + 16, s.result.net / s.bb);
         payoutFlight(240, BOARD_Y + 16, s.result.returned);
         unlock('holdem-pot');
         if (s.result.allin) unlock('holdem-allin');

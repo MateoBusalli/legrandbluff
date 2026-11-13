@@ -7,7 +7,7 @@ import { felts } from '../theme';
 import { profile } from '../save';
 import { maxBet, spend, grant } from '../economy';
 import { Shoe, bjValue, isBlackjack, type Card } from '../game/deck';
-import { settle, payoutFlight } from '../game/settle';
+import { settle, payoutFlight, celebrate } from '../game/settle';
 import { unlock } from '../achievements';
 import { sfx } from '../audio/sfx';
 import { fx } from '../render/fx';
@@ -436,7 +436,10 @@ class BlackjackScene implements Scene {
         banner('+' + fmtChips(net), { big, color: PAL.yellow, sub: big ? '' : undefined });
         const tier = big ? 3 : net >= wagered ? 2 : 1;
         sfx.win(tier);
-        fx.bigWin(240, PLAYER_Y + 10, tier as 1 | 2 | 3);
+        const ratio = returned / Math.max(1, wagered);
+        // Les gros multiples (side bets) déclenchent les hauts paliers de fête.
+        if (ratio >= 5) celebrate(240, PLAYER_Y + 10, ratio);
+        else fx.bigWin(240, PLAYER_Y + 10, tier as 1 | 2 | 3);
       } else if (net === 0) sfx.push();
       else sfx.lose();
     });
