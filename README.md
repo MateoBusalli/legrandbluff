@@ -52,3 +52,10 @@ Chaque push sur `main` construit et publie sur **GitHub Pages**
 Settings → Pages → Source = « GitHub Actions ».
 
 Voir `GAME.md` pour les règles complètes, l'économie et l'architecture.
+
+## Licence
+
+Copyright (c) 2026 Matéo Busalli.
+
+Code distribué sous licence **GNU AGPL-3.0-or-later** (voir `LICENSE`).
+Toute réutilisation, y compris servie sur le réseau, doit rouvrir son code source.
